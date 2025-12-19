@@ -1,0 +1,1472 @@
+=== MÓDULO 12 — 12_pagos ===
+
+
+
+===== SECCIÓN 3 — 🧩 FASE 3 — Pagos, seguridad y validación (Día 19 al 31) =====
+
+
+🧩 FASE 3 — Pagos, seguridad y validación (Día 19 al 31)
+
+Objetivo: pagos reales, antifraude, cierre del día, estabilidad.
+
+Día 19 — Integración Flow.cl
+
+Creación de pagos.
+Validaciones del monto.
+Callbacks seguros.
+
+Día 20 — Pago en mesa (opcional)
+
+Cliente puede elegir: pagar IA o pagar en caja.
+
+Día 21 — Sistema Anti-Fraude
+
+Protección contra:
+
+pedidos falsos
+reservas falsas
+carritos abandonados
+pago no realizado
+
+evitar que se vayan sin pagar
+
+Día 22 — Soft Lock de mesas
+
+Una mesa no puede tener 2 pedidos sin resolver.
+
+Día 23 — Cierre de día automático
+
+Unifica pagos manuales + IA.
+Auditoría completa.
+
+Día 24 — Promesas de pago → completado
+
+Manejo de tiempo de espera pago online.
+
+Día 25 — Notificaciones internas
+
+Caja, encargados, cocina.
+
+Día 26 — Validación de stock antes de pagar
+
+Claves:
+stock no es por plato, sino por insumo.
+control simple: “agotado / disponible”.
+
+Día 27 — Reglas de stock IA
+
+IA sabe si algo está a punto de terminar.
+IA advierte al cliente.
+
+Día 28 — Pagos en mercado mixto
+
+Validación cuando se paga manual + IA.
+
+Día 29 — Control de propina y boleta
+
+Integración con caja del restaurante.
+
+Día 30 — Validación del pedido + envío final
+
+Doble confirmación final.
+Preparación de datos finales para cierre.
+
+Día 31 — Reconstrucción de flujo completo
+
+Del QR → IA → pedido → cocina → pago → cierre.
+
+
+
+===== SECCIÓN 34 — 🟫 Módulo Pagos (Flow.cl) =====
+
+
+🟫 Módulo Pagos (Flow.cl)
+Crear link de pago
+
+Recibir webhook
+
+Marcar pedido como pagado
+
+Cierre de caja mixto (manual + IA)
+
+
+
+===== SECCIÓN 44 — 🟫 3.4 Pagos =====
+
+
+🟫 3.4 Pagos
+
+payments
+payment_providers
+reconciliations
+
+
+
+===== SECCIÓN 62 — 🟦 FASE 4 — Pagos (Día 29–34) =====
+
+
+🟦 FASE 4 — Pagos (Día 29–34)
+
+✔ Flow.cl integración completa
+
+[ ] Crear cuenta Flow.cl
+[ ] Crear APIToken y SecretKey
+[ ] Implementar endpoint /api/payments/create
+[ ] Generar link de pago
+[ ] Implementar webhook /api/payments/callback
+[ ] Registrar estado de pago (pagado/fallido/anulado)
+[ ] Asociar pago ↔ order
+[ ] Validar cierre de caja mixto (IA + manual)
+
+✔ Cierre de caja mixto (IA vs pago manual)
+
+[ ] Registrar pedido "pagado manualmente"
+[ ] Ingresar monto exacto
+[ ] Conciliar fin de día
+[ ] Reporte: pagos digitales vs manuales
+
+✔ Modo Offline (Mejora día 33)
+
+[ ] Service Worker
+[ ] Cache de menú
+[ ] Carrito offline
+[ ] Reintentos automáticos
+[ ] Modo fallback para desconexión parcial
+
+
+===== SECCIÓN 77 — 🟥 5. Crear cuenta de Flow (pagos) =====
+
+
+🟥 5. Crear cuenta de Flow (pagos)
+
+No lo configuraremos hoy, solo abriremos la cuenta.
+
+1. https://www.flow.cl
+2. Registrarse como empresa o persona
+3. En “Información comercial” seleccionar:
+FACTURA (si tienes empresa)
+BOLETA (si eres independiente)
+
+> Recomendación: si no tienes empresa aún, parte con boleta.
+
+4. No te pedirá dinero inicial.
+
+
+
+===== SECCIÓN 257 — 🟦 1. Extender tabla orders para información de pago =====
+
+
+🟦 1. Extender tabla orders para información de pago
+
+En Supabase → SQL Editor, ejecuta:
+
+alter table public.orders
+  add column if not exists payment_provider text,         -- 'flow', 'none', etc.
+  add column if not exists payment_status text,           -- 'unpaid', 'processing', 'paid', 'failed', 'cancelled'
+  add column if not exists payment_url text,              -- link de pago (Flow)
+  add column if not exists payment_external_id text;      -- id o token de Flow
+
+Y actualiza estados por defecto para pedidos nuevos (opcionales, pero recomendado):
+
+update public.orders
+set payment_status = 'unpaid'
+where payment_status is null;
+
+> A futuro:
+
+cuando crees un order en draft, puedes dejar payment_provider = null y payment_status = 'unpaid'.
+
+cuando el cliente elija “pagar en línea”, pondremos payment_provider = 'flow'.
+
+
+===== SECCIÓN 258 — 🟩 2. Ajustar /api/orders/confirm para marcar método de pago y estado inicial =====
+
+
+🟩 2. Ajustar /api/orders/confirm para marcar método de pago y estado inicial
+
+Cuando el cliente confirma el pedido (Día 17) con payment_method = 'online', dejaremos:
+
+status = 'pending_payment'
+
+payment_method = 'online'
+payment_provider = 'flow'
+payment_status = 'unpaid'
+
+Abre:
+
+src/app/api/orders/confirm/route.ts
+
+En la parte donde actualizas el pedido:
+
+const { data: updatedOrders, error: updateError } = await supabaseServer
+  .from("orders")
+  .update({
+    status: "pending_payment",
+    payment_method: payMethod,
+    confirmed_at: now,
+    updated_at: now,
+  })
+  ...
+
+Cámbialo a:
+
+const baseUpdate: any = {
+      status: "pending_payment",
+      payment_method: payMethod,
+      confirmed_at: now,
+      updated_at: now,
+    };
+
+    if (payMethod === "online") {
+      baseUpdate.payment_provider = "flow";
+      baseUpdate.payment_status = "unpaid";
+    }
+
+    const { data: updatedOrders, error: updateError } = await supabaseServer
+      .from("orders")
+      .update(baseUpdate)
+      .eq("id", order.id)
+      .select(
+        "id, status, subtotal_clp, discount_clp, total_clp, payment_method, confirmed_at, payment_provider, payment_status"
+      );
+
+Así ya sabemos:
+
+si el cliente quiere pagar online → vamos por Flow
+si elige caja → payment_provider puede quedar null o 'none'.
+
+
+===== SECCIÓN 259 — 🟩 3. Endpoint /api/payments/flow/create (simulado pero listo para Flow real) =====
+
+
+🟩 3. Endpoint /api/payments/flow/create (simulado pero listo para Flow real)
+
+Este endpoint hará:
+
+1. Recibe session_id.
+2. Busca el pedido más reciente en pending_payment + payment_method = 'online'.
+3. Valida que tenga total > 0.
+4. Genera (por ahora) una URL de pago dummy (ej: 
+https://sandbox.flow.cl/pay/TOKEN-FICTICIO).
+
+5. Guarda:
+
+payment_provider = 'flow'
+payment_status = 'processing'
+payment_url
+payment_external_id (token ficticio, más adelante real).
+
+6. Devuelve la URL para redirigir al cliente.
+
+> Más adelante, cuando conectes con Flow real, solo tendrás que reemplazar la parte de “dummy URL + token” por el llamado real al API de Flow.
+
+
+
+3.1. Crear archivo
+
+Crea:
+
+src/app/api/payments/flow/create/route.ts
+
+Contenido:
+
+// src/app/api/payments/flow/create/route.ts
+import { NextResponse } from "next/server";
+import { supabaseServer } from "@/lib/supabaseServer";
+
+export async function POST(req: Request) {
+  try {
+    const body = await req.json();
+    const { session_id } = body;
+
+    if (!session_id) {
+      return NextResponse.json(
+        { error: "Missing session_id" },
+        { status: 400 }
+      );
+    }
+
+    // 1) Obtener sesión
+    const { data: session, error: sessionError } = await supabaseServer
+      .from("chat_sessions")
+      .select("id, table_id, restaurant_id")
+      .eq("id", session_id)
+      .maybeSingle();
+
+    if (sessionError || !session) {
+      console.error("Session error:", sessionError);
+      return NextResponse.json(
+        { error: "Session not found" },
+        { status: 404 }
+      );
+    }
+
+    // 2) Buscar pedido pending_payment con método online
+    const { data: orders, error: ordersError } = await supabaseServer
+      .from("orders")
+      .select(
+        "id, status, subtotal_clp, discount_clp, total_clp, payment_method, payment_provider, payment_status, payment_url, payment_external_id"
+      )
+      .eq("restaurant_id", session.restaurant_id)
+      .eq("table_id", session.table_id)
+      .eq("session_id", session.id)
+      .eq("status", "pending_payment")
+      .eq("payment_method", "online")
+      .order("confirmed_at", { ascending: false })
+      .limit(1);
+
+    if (ordersError) {
+      console.error("Orders error:", ordersError);
+      return NextResponse.json(
+        { error: "Error fetching orders" },
+        { status: 500 }
+      );
+    }
+
+    if (!orders || orders.length === 0) {
+      return NextResponse.json(
+        {
+          error:
+            "No hay un pedido pendiente de pago en línea para esta sesión.",
+        },
+        { status: 400 }
+      );
+    }
+
+    const order = orders[0];
+
+    if (!order.total_clp || order.total_clp <= 0) {
+      return NextResponse.json(
+        {
+          error:
+            "El total del pedido es inválido. Consulta con el personal del restaurante.",
+        },
+        { status: 400 }
+      );
+    }
+
+    // 3) Si ya existe un payment_url en estado 'processing' o 'paid', reutilizar
+    if (
+      order.payment_provider === "flow" &&
+      order.payment_url &&
+      (order.payment_status === "processing" ||
+        order.payment_status === "paid")
+    ) {
+      return NextResponse.json({
+        payment_url: order.payment_url,
+        payment_status: order.payment_status,
+        order_id: order.id,
+      });
+    }
+
+    // 4) SIMULACIÓN de integración con Flow (aquí iría la llamada real)
+    // Generamos un "token" ficticio de pago:
+    const fakeToken = `FAKEFLOW-${order.id}-${Date.now()}`;
+    const fakePaymentUrl = `https://sandbox.flow.cl/pay/${encodeURIComponent(
+      fakeToken
+    )}`;
+
+    // En la implementación real:
+    // - Llamarías al API de Flow con tu API key, commerceId, monto, orden, etc.
+    // - Flow te devolvería un token y una URL real.
+    // - Guardarías ese token y esa URL aquí.
+
+    // 5) Actualizar el pedido con datos de pago
+    const { data: updatedOrders, error: updateError } = await supabaseServer
+      .from("orders")
+      .update({
+        payment_provider: "flow",
+        payment_status: "processing",
+        payment_url: fakePaymentUrl,
+        payment_external_id: fakeToken,
+        updated_at: new Date().toISOString(),
+      })
+      .eq("id", order.id)
+      .select(
+        "id, status, subtotal_clp, discount_clp, total_clp, payment_method, payment_status, payment_url, payment_external_id"
+      );
+
+    if (updateError) {
+      console.error("Update order payment error:", updateError);
+      return NextResponse.json(
+        { error: "Error updating order payment data" },
+        { status: 500 }
+      );
+    }
+
+    const updated = updatedOrders?.[0];
+
+    return NextResponse.json({
+      payment_url: updated.payment_url,
+      payment_status: updated.payment_status,
+      order_id: updated.id,
+    });
+  } catch (err) {
+    console.error("Flow create payment route error:", err);
+    return NextResponse.json(
+      { error: "Internal error" },
+      { status: 500 }
+    );
+  }
+}
+
+Más adelante, para hacerlo real:
+
+reemplazas la parte de fakeToken + fakePaymentUrl por una llamada real a Flow:
+
+enviarás: monto, orden, email, URL de retorno, etc.
+guardarás el token real en payment_external_id y la URL de pago en payment_url.
+
+
+===== SECCIÓN 281 — 🟩 3. Crear endpoint /api/payments/flow/webhook =====
+
+
+🟩 3. Crear endpoint /api/payments/flow/webhook
+
+3.1. Supuesto simple de payload
+
+Imaginemos que Flow (o tu simulación) enviará un JSON de este estilo:
+
+{
+  "event": "payment_status_changed",
+  "secret": "FLOW_WEBHOOK_SECRET",
+  "data": {
+    "payment_external_id": "FAKEFLOW-...",
+    "status": "paid",         // o "failed" | "cancelled"
+    "amount_clp": 24990
+  }
+}
+
+Cuando implementes Flow real:
+
+adaptarás estos campos a los reales,
+pero la lógica interior será casi igual.
+
+3.2. Crear archivo de ruta
+
+Crea:
+
+src/app/api/payments/flow/webhook/route.ts
+
+Contenido:
+
+// src/app/api/payments/flow/webhook/route.ts
+import { NextResponse } from "next/server";
+import { supabaseServer } from "@/lib/supabaseServer";
+
+export async function POST(req: Request) {
+  try {
+    const body = await req.json();
+
+    const event = body?.event;
+    const receivedSecret = body?.secret;
+    const data = body?.data || {};
+
+    const configuredSecret = process.env.FLOW_WEBHOOK_SECRET;
+
+    // 1) Verificar secreto simple (mínima seguridad)
+    if (!configuredSecret || receivedSecret !== configuredSecret) {
+      console.error("Webhook secret inválido o no configurado");
+      return NextResponse.json(
+        { error: "Unauthorized" },
+        { status: 401 }
+      );
+    }
+
+    if (event !== "payment_status_changed") {
+      // Podrías manejar otros eventos si Flow los ofrece
+      return NextResponse.json({ ok: true });
+    }
+
+    const paymentExternalId = data.payment_external_id;
+    const paymentStatus = data.status; // 'paid' | 'failed' | 'cancelled' (simulado)
+
+    if (!paymentExternalId || !paymentStatus) {
+      return NextResponse.json(
+        { error: "Missing payment_external_id or status" },
+        { status: 400 }
+      );
+    }
+
+    // 2) Buscar el pedido por payment_external_id
+    const { data: orders, error: ordersError } = await supabaseServer
+      .from("orders")
+      .select(
+        "id, status, payment_status, payment_provider, payment_external_id, total_clp"
+      )
+      .eq("payment_external_id", paymentExternalId)
+      .eq("payment_provider", "flow")
+      .limit(1);
+
+    if (ordersError) {
+      console.error("Error buscando order por payment_external_id:", ordersError);
+      return NextResponse.json(
+        { error: "Error finding order" },
+        { status: 500 }
+      );
+    }
+
+    if (!orders || orders.length === 0) {
+      console.error("No order found for payment_external_id:", paymentExternalId);
+      return NextResponse.json(
+        { error: "Order not found" },
+        { status: 404 }
+      );
+    }
+
+    const order = orders[0];
+
+    // 3) Determinar nuevos estados según el pago
+
+    let newPaymentStatus: string = order.payment_status || "unpaid";
+    let newOrderStatus: string = order.status || "pending_payment";
+
+    if (paymentStatus === "paid") {
+      newPaymentStatus = "paid";
+
+      // Solo actualizamos a 'paid' si estaba en pending_payment/processing
+      if (
+        order.status === "pending_payment" ||
+        order.status === "processing" ||
+        order.status === "draft"
+      ) {
+        newOrderStatus = "paid";
+      }
+    } else if (paymentStatus === "failed") {
+      newPaymentStatus = "failed";
+      // Podrías dejar status en 'pending_payment' o poner uno especial
+      // newOrderStatus = "pending_payment"; // se puede reintentar
+    } else if (paymentStatus === "cancelled") {
+      newPaymentStatus = "cancelled";
+      // Podrías marcarlo como cancelado, según la política del restaurante
+      // newOrderStatus = "pending_payment"; // o 'cancelled' si quieres bloquearlo
+    } else {
+      // Estado desconocido → no tocar nada crítico
+      console.warn("Estado de pago desconocido:", paymentStatus);
+      return NextResponse.json({ ok: true });
+    }
+
+    const now = new Date().toISOString();
+
+    const { error: updateError } = await supabaseServer
+      .from("orders")
+      .update({
+        payment_status: newPaymentStatus,
+        status: newOrderStatus,
+        updated_at: now,
+      })
+      .eq("id", order.id);
+
+    if (updateError) {
+      console.error("Error actualizando order en webhook:", updateError);
+      return NextResponse.json(
+        { error: "Error updating order" },
+        { status: 500 }
+      );
+    }
+
+    // Aquí podrías, en el futuro:
+    // - mandar notificación al panel de cocina
+    // - enviar email, etc.
+
+    return NextResponse.json({ ok: true });
+  } catch (err) {
+    console.error("Flow webhook error:", err);
+    return NextResponse.json(
+      { error: "Internal error" },
+      { status: 500 }
+    );
+  }
+}
+
+Con esto:
+
+el webhook valida un “secret” simple,
+ubica el pedido por payment_external_id,
+y actualiza payment_status + status.
+
+
+
+===== SECCIÓN 417 — 🚀 DÍA 30 — Sistema de facturación y activación automática con Flow (Chile) =====
+
+
+🚀 DÍA 30 — Sistema de facturación y activación automática con Flow (Chile)
+
+🎯 Objetivo del día
+
+Hoy vas a:
+
+1. Crear la lógica completa del sistema de suscripción de MESA IA.
+
+
+2. Conectar Flow en modo “orden → pago → confirmación → activar restaurante”.
+
+
+3. Preparar el backend para:
+
+generar orden de pago,
+
+redirigir al portal de Flow,
+
+recibir el webhook de Flow,
+
+validar pagos,
+
+activar suscripciones automáticamente.
+
+
+
+4. Dejar en Supabase un registro histórico de pagos por restaurante.
+
+
+5. Asegurar que, si un restaurante no paga, sus funciones se limitens automáticas.
+
+
+
+
+
+
+===== SECCIÓN 418 — 🟦 1. Crear la tabla de órdenes de suscripción (Flow Orders) =====
+
+
+🟦 1. Crear la tabla de órdenes de suscripción (Flow Orders)
+
+En Supabase:
+
+CREATE TABLE subscription_orders (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  restaurant_id uuid NOT NULL REFERENCES restaurants (id),
+  plan_id uuid NOT NULL REFERENCES plans (id),
+  amount_clp integer NOT NULL,
+  status text NOT NULL DEFAULT 'pending', -- pending, paid, failed
+  flow_token text,      -- token que Flow te devolverá
+  flow_order_id text,   -- ID oficial de Flow luego de crear la orden
+  flow_url text,        -- URL donde se envía al cliente
+  created_at timestamptz NOT NULL DEFAULT now(),
+  paid_at timestamptz
+);
+
+
+
+
+===== SECCIÓN 420 — 🟦 3. Crear el endpoint “crear orden de pago Flow” =====
+
+
+🟦 3. Crear el endpoint “crear orden de pago Flow”
+
+En Next.js:
+
+📁 src/app/api/pay/create/route.ts
+
+import { NextResponse } from "next/server";
+import { createClient } from "@supabase/supabase-js";
+
+export async function POST(req: Request) {
+  const body = await req.json();
+  const { restaurant_id, plan_id } = body;
+
+  const supabase = createClient(
+    process.env.NEXT_PUBLIC_SUPABASE_URL!,
+    process.env.SUPABASE_SERVICE_ROLE_KEY!
+  );
+
+  // 1) Obtener plan seleccionado
+  const { data: plan } = await supabase
+    .from("plans")
+    .select("*")
+    .eq("id", plan_id)
+    .maybeSingle();
+
+  if (!plan) {
+    return NextResponse.json({ error: "Plan no encontrado" }, { status: 400 });
+  }
+
+  // 2) Crear orden inicial en DB (pendiente)
+  const { data: order, error: orderError } = await supabase
+    .from("subscription_orders")
+    .insert({
+      restaurant_id,
+      plan_id,
+      amount_clp: plan.monthly_price_clp,
+      status: "pending",
+    })
+    .select("*")
+    .single();
+
+  if (orderError || !order) {
+    return NextResponse.json({ error: "No se pudo crear orden" }, { status: 500 });
+  }
+
+  // 3) Llamar API de FLOW para crear el pago
+  const createResp = await fetch("https://www.flow.cl/api/v1/payment/create", {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      "apiKey": process.env.FLOW_API_KEY!,
+    },
+    body: JSON.stringify({
+      commerceOrder: order.id,
+      subject: `Suscripción MESA IA - ${plan.name}`,
+      currency: "CLP",
+      amount: plan.monthly_price_clp,
+      email: "contacto@cliente.com", // luego lo sacamos del restaurante
+      urlReturn: `${process.env.BASE_URL}/pay/success`,
+      urlConfirmation: `${process.env.BASE_URL}/api/pay/confirm`,
+    }),
+  });
+
+  const data = await createResp.json();
+
+  if (data.code !== 1) {
+    return NextResponse.json(
+      { error: "FLOW no pudo crear orden", flowError: data },
+      { status: 500 }
+    );
+  }
+
+  // 4) Guardar token y URL
+  await supabase
+    .from("subscription_orders")
+    .update({
+      flow_token: data.token,
+      flow_order_id: data.flowOrder,
+      flow_url: data.url,
+    })
+    .eq("id", order.id);
+
+  return NextResponse.json({
+    payment_url: data.url,
+  });
+}
+
+Esto genera la orden → se comunica con Flow → te devuelve la URL para pagar.
+
+
+
+
+===== SECCIÓN 421 — 🟩 4. Crear endpoint webhook de Flow =====
+
+
+🟩 4. Crear endpoint webhook de Flow
+
+Flow llamará a tu API para confirmarte si el pago está pagado.
+
+📁 src/app/api/pay/confirm/route.ts
+
+import { NextResponse } from "next/server";
+import crypto from "crypto";
+import { createClient } from "@supabase/supabase-js";
+
+export async function POST(req: Request) {
+  const supabase = createClient(
+    process.env.NEXT_PUBLIC_SUPABASE_URL!,
+    process.env.SUPABASE_SERVICE_ROLE_KEY!
+  );
+
+  const body = await req.json();
+
+  // 1) Validar firma
+  const signature = body.signature;
+  const dataToSign = JSON.stringify(body.data);
+  const secret = process.env.FLOW_SECRET!;
+  const expected = crypto
+    .createHmac("sha256", secret)
+    .update(dataToSign)
+    .digest("hex");
+
+  if (signature !== expected) {
+    return NextResponse.json({ error: "Firma inválida" }, { status: 400 });
+  }
+
+  const orderId = body.data.commerceOrder;
+  const flowStatus = body.data.status;
+
+  if (flowStatus !== "PAID") {
+    await supabase
+      .from("subscription_orders")
+      .update({ status: "failed" })
+      .eq("id", orderId);
+    return NextResponse.json({ ok: true });
+  }
+
+  // 2) Marcar orden como pagada
+  const { data: order } = await supabase
+    .from("subscription_orders")
+    .update({
+      status: "paid",
+      paid_at: new Date().toISOString(),
+    })
+    .eq("id", orderId)
+    .select("*")
+    .maybeSingle();
+
+  if (!order) {
+    return NextResponse.json({ error: "Orden no encontrada" }, { status: 404 });
+  }
+
+  // 3) Activar suscripción (30 días)
+  const expiresAt = new Date();
+  expiresAt.setDate(expiresAt.getDate() + 30);
+
+  await supabase
+    .from("subscriptions")
+    .upsert({
+      restaurant_id: order.restaurant_id,
+      plan_id: order.plan_id,
+      active: true,
+      started_at: new Date().toISOString(),
+      expires_at: expiresAt.toISOString(),
+    })
+    .eq("restaurant_id", order.restaurant_id);
+
+  return NextResponse.json({ ok: true });
+}
+
+> Este webhook deja al restaurante activo y registrado.
+
+
+
+
+
+
+===== SECCIÓN 428 — 🚀 DÍA 30.1 — Sistema de facturación y activación automática con Flow (Chile) =====
+
+
+🚀 DÍA 30.1 — Sistema de facturación y activación automática con Flow (Chile)
+
+🎯 Objetivo del día
+
+Hoy vas a:
+
+1. Crear la lógica completa del sistema de suscripción de MESA IA.
+
+
+2. Conectar Flow en modo “orden → pago → confirmación → activar restaurante”.
+
+
+3. Preparar el backend para:
+
+generar orden de pago,
+
+redirigir al portal de Flow,
+
+recibir el webhook de Flow,
+
+validar pagos,
+
+activar suscripciones automáticamente.
+
+
+
+4. Dejar en Supabase un registro histórico de pagos por restaurante.
+
+
+5. Asegurar que, si un restaurante no paga, sus funciones se limitens automáticas.
+
+
+
+
+
+
+===== SECCIÓN 429 — 🟦 1. Crear la tabla de órdenes de suscripción (Flow Orders) =====
+
+
+🟦 1. Crear la tabla de órdenes de suscripción (Flow Orders)
+
+En Supabase:
+
+CREATE TABLE subscription_orders (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  restaurant_id uuid NOT NULL REFERENCES restaurants (id),
+  plan_id uuid NOT NULL REFERENCES plans (id),
+  amount_clp integer NOT NULL,
+  status text NOT NULL DEFAULT 'pending', -- pending, paid, failed
+  flow_token text,      -- token que Flow te devolverá
+  flow_order_id text,   -- ID oficial de Flow luego de crear la orden
+  flow_url text,        -- URL donde se envía al cliente
+  created_at timestamptz NOT NULL DEFAULT now(),
+  paid_at timestamptz
+);
+
+
+
+
+===== SECCIÓN 431 — 🟦 3. Crear el endpoint “crear orden de pago Flow” =====
+
+
+🟦 3. Crear el endpoint “crear orden de pago Flow”
+
+En Next.js:
+
+📁 src/app/api/pay/create/route.ts
+
+import { NextResponse } from "next/server";
+import { createClient } from "@supabase/supabase-js";
+
+export async function POST(req: Request) {
+  const body = await req.json();
+  const { restaurant_id, plan_id } = body;
+
+  const supabase = createClient(
+    process.env.NEXT_PUBLIC_SUPABASE_URL!,
+    process.env.SUPABASE_SERVICE_ROLE_KEY!
+  );
+
+  // 1) Obtener plan seleccionado
+  const { data: plan } = await supabase
+    .from("plans")
+    .select("*")
+    .eq("id", plan_id)
+    .maybeSingle();
+
+  if (!plan) {
+    return NextResponse.json({ error: "Plan no encontrado" }, { status: 400 });
+  }
+
+  // 2) Crear orden inicial en DB (pendiente)
+  const { data: order, error: orderError } = await supabase
+    .from("subscription_orders")
+    .insert({
+      restaurant_id,
+      plan_id,
+      amount_clp: plan.monthly_price_clp,
+      status: "pending",
+    })
+    .select("*")
+    .single();
+
+  if (orderError || !order) {
+    return NextResponse.json({ error: "No se pudo crear orden" }, { status: 500 });
+  }
+
+  // 3) Llamar API de FLOW para crear el pago
+  const createResp = await fetch("https://www.flow.cl/api/v1/payment/create", {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      "apiKey": process.env.FLOW_API_KEY!,
+    },
+    body: JSON.stringify({
+      commerceOrder: order.id,
+      subject: `Suscripción MESA IA - ${plan.name}`,
+      currency: "CLP",
+      amount: plan.monthly_price_clp,
+      email: "contacto@cliente.com", // luego lo sacamos del restaurante
+      urlReturn: `${process.env.BASE_URL}/pay/success`,
+      urlConfirmation: `${process.env.BASE_URL}/api/pay/confirm`,
+    }),
+  });
+
+  const data = await createResp.json();
+
+  if (data.code !== 1) {
+    return NextResponse.json(
+      { error: "FLOW no pudo crear orden", flowError: data },
+      { status: 500 }
+    );
+  }
+
+  // 4) Guardar token y URL
+  await supabase
+    .from("subscription_orders")
+    .update({
+      flow_token: data.token,
+      flow_order_id: data.flowOrder,
+      flow_url: data.url,
+    })
+    .eq("id", order.id);
+
+  return NextResponse.json({
+    payment_url: data.url,
+  });
+}
+
+Esto genera la orden → se comunica con Flow → te devuelve la URL para pagar.
+
+
+
+
+===== SECCIÓN 432 — 🟩 4. Crear endpoint webhook de Flow =====
+
+
+🟩 4. Crear endpoint webhook de Flow
+
+Flow llamará a tu API para confirmarte si el pago está pagado.
+
+📁 src/app/api/pay/confirm/route.ts
+
+import { NextResponse } from "next/server";
+import crypto from "crypto";
+import { createClient } from "@supabase/supabase-js";
+
+export async function POST(req: Request) {
+  const supabase = createClient(
+    process.env.NEXT_PUBLIC_SUPABASE_URL!,
+    process.env.SUPABASE_SERVICE_ROLE_KEY!
+  );
+
+  const body = await req.json();
+
+  // 1) Validar firma
+  const signature = body.signature;
+  const dataToSign = JSON.stringify(body.data);
+  const secret = process.env.FLOW_SECRET!;
+  const expected = crypto
+    .createHmac("sha256", secret)
+    .update(dataToSign)
+    .digest("hex");
+
+  if (signature !== expected) {
+    return NextResponse.json({ error: "Firma inválida" }, { status: 400 });
+  }
+
+  const orderId = body.data.commerceOrder;
+  const flowStatus = body.data.status;
+
+  if (flowStatus !== "PAID") {
+    await supabase
+      .from("subscription_orders")
+      .update({ status: "failed" })
+      .eq("id", orderId);
+    return NextResponse.json({ ok: true });
+  }
+
+  // 2) Marcar orden como pagada
+  const { data: order } = await supabase
+    .from("subscription_orders")
+    .update({
+      status: "paid",
+      paid_at: new Date().toISOString(),
+    })
+    .eq("id", orderId)
+    .select("*")
+    .maybeSingle();
+
+  if (!order) {
+    return NextResponse.json({ error: "Orden no encontrada" }, { status: 404 });
+  }
+
+  // 3) Activar suscripción (30 días)
+  const expiresAt = new Date();
+  expiresAt.setDate(expiresAt.getDate() + 30);
+
+  await supabase
+    .from("subscriptions")
+    .upsert({
+      restaurant_id: order.restaurant_id,
+      plan_id: order.plan_id,
+      active: true,
+      started_at: new Date().toISOString(),
+      expires_at: expiresAt.toISOString(),
+    })
+    .eq("restaurant_id", order.restaurant_id);
+
+  return NextResponse.json({ ok: true });
+}
+
+> Este webhook deja al restaurante activo y registrado.
+
+
+
+
+
+
+===== SECCIÓN 449 — 6️⃣ Cómo encaja esto con el pago final en máquina =====
+
+
+6️⃣ Cómo encaja esto con el pago final en máquina
+
+Para mesas con payment_policy = "postpaid" y pedidos auto aprobados:
+
+El flujo es el mismo de siempre:
+
+se come
+
+se pide la cuenta
+
+se paga con máquina de tarjeta (o efectivo)
+
+el restaurante marca el pedido como paid en el panel
+
+el cierre del día concilia Flow + cajas manuales (como ya definimos antes).
+
+
+
+La diferencia es que:
+
+pedidos “raros” se filtran por este Día 30 antes de llegar a cocina.
+
+
+
+
+
+===== SECCIÓN 472 — 🟦 5. Relación con Flow y pago en caja =====
+
+
+🟦 5. Relación con Flow y pago en caja
+
+Tú ya tienes en el Día 30:
+
+subscription_orders + integración con Flow.
+
+
+Aquí solo conectamos la orden del restaurante (pedido de mesa) con el pago del cliente.
+
+5.1. Cuando el cliente elige “pagar ahora con Flow”
+
+Llamas a tu endpoint de Flow con:
+
+order_id (pedido mesa)
+
+amount = total_clp.
+
+
+Cuando Flow responde PAID:
+
+1. Marcas el pago como:
+
+UPDATE orders
+SET payment_status = 'paid',
+    payment_verified = true,
+    status = 'paid',
+    payment_method = 'flow'
+WHERE id = :order_id;
+
+
+2. La lógica de cocina muestra pedidos status IN ('paid', 'in_kitchen').
+→ entonces ya aparece en cocina.
+
+
+
+
+5.2. Cuando el cliente elige “pagar en caja”
+
+Aquí se usa un panel de cajero (puede ser dentro de /admin/[slug]):
+
+Busca el pedido por:
+
+código de mesa + hora aproximada,
+
+o un código simple (por ejemplo que la IA muestre un “ID corto” en pantalla).
+
+
+
+Al momento de pagar con la máquina física, el cajero:
+
+marca el pedido como:
+
+
+UPDATE orders
+SET payment_status = 'paid',
+    payment_verified = true,
+    status = 'paid',
+    payment_method = 'card_terminal'
+WHERE id = :order_id;
+
+→ En ese momento aparece en la pantalla de cocina.
+
+
+
+
+===== SECCIÓN 598 — 🟥 1. Renovación automática mensual (Flow → Webhook) =====
+
+
+🟥 1. Renovación automática mensual (Flow → Webhook)
+
+Ya en días anteriores configuraste Flow.
+Ahora toca activar:
+
+> Suscripción automática con cobro mensual SECUENCIAL.
+
+
+
+1.1. Flujo:
+
+1. El restaurante hace onboarding → queda en prueba 14 días.
+
+
+2. Al iniciar el día 13, envías alerta de renovación.
+
+
+3. Día 14 → Flow envía un cargo automático (si el cliente aceptó términos).
+
+
+4. Flow envía un webhook a tu backend.
+
+
+5. Tu backend actualiza su suscripción en Supabase.
+
+
+6. Si falla el cobro:
+
+se intentan 3 veces,
+
+envías alertas al dueño,
+
+activas modo “limitado”.
+
+
+
+
+1.2. Crear endpoint de webhook Flow
+
+Ruta:
+
+/api/flow/webhook
+
+Código base:
+
+import { NextResponse } from "next/server";
+import { supabaseServer } from "@/lib/supabaseServer";
+
+export async function POST(req: Request) {
+  const payload = await req.json();
+  const supabase = supabaseServer();
+
+  const { commerceOrder, status, flowOrder, amount } = payload;
+
+  // Buscar suscripción del comercio
+  const { data: sub } = await supabase
+    .from("subscriptions")
+    .select("*")
+    .eq("id", commerceOrder)
+    .maybeSingle();
+
+  if (!sub) return NextResponse.json({ ok: true }); // ignorar
+
+  if (status === "SUCCESS") {
+    await supabase
+      .from("subscriptions")
+      .update({
+        expires_at: new Date(Date.now() + 30 * 24 * 3600 * 1000),
+        last_payment_amount: amount,
+        last_payment_at: new Date(),
+        active: true
+      })
+      .eq("id", sub.id);
+  }
+
+  if (status === "FAILED") {
+    await supabase
+      .from("subscriptions")
+      .update({
+        payment_failed: true,
+      })
+      .eq("id", sub.id);
+  }
+
+  return NextResponse.json({ ok: true });
+}
+
+
+
+
+===== SECCIÓN 696 — 8️⃣ Integración de pagos por sucursal =====
+
+
+8️⃣ Integración de pagos por sucursal
+
+Cada sucursal tiene su propia cuenta Flow, o comparten una general.
+
+Se maneja así:
+
+restaurant_id vinculado a flow_account_id
+
+Para cadenas → chain_id puede tener una default_flow_account
+
+Prioridad:
+
+restaurante → si tiene su flow propio
+
+si no tiene → usar el del chain
+
+si ninguno tiene → modo manual
+
+
+
+
+
+
+===== SECCIÓN 717 — Automatización 3 — Recuperación de pagos rechazados =====
+
+
+Automatización 3 — Recuperación de pagos rechazados
+
+Flow o MercadoPago te avisará si un pago falla.
+
+Usas n8n:
+
+si falla → enviar WhatsApp
+
+si falla 2 veces → email
+
+si falla 3 → bloquear acceso automáticamente
+
+
+
+
+
+===== SECCIÓN 837 — 🔹 Macro 8 — “Problema con Flow” =====
+
+
+🔹 Macro 8 — “Problema con Flow”
+
+> Te genero un nuevo link de pago.
+Un segundo…
+
+
+
+
+
+
+===== SECCIÓN 848 — 🔹 Macro 19 — “Error en pago” =====
+
+
+🔹 Macro 19 — “Error en pago”
+
+> ¿Pagó con QR o máquina?
+Revisamos el cierre juntos.
+
+
+
+
+
+
+===== SECCIÓN 927 — 🔹 C) Screening de tarjetas y pagos =====
+
+
+🔹 C) Screening de tarjetas y pagos
+
+Lo que te preocupaba:
+
+> “¿Cómo evito pedidos de clientes que se van sin pagar?”
+
+
+
+Tu sistema tendrá:
+
+Tres modos de operación:
+
+
+
+
+===== SECCIÓN 956 — 1️⃣1️⃣ Flow en n8n para promociones automáticas =====
+
+
+1️⃣1️⃣ Flow en n8n para promociones automáticas
+
+Flujo: “Promociones Inteligentes”
+
+1. Cada día 10:00 AM
+
+
+2. IA analiza:
+
+ventas de ayer
+
+platos débiles
+
+ticket promedio
+
+reclamos
+
+forecast del clima
+
+reservas
+
+
+
+3. IA sugiere promociones
+
+
+4. n8n:
+
+crea cupones si el dueño lo tiene en “modo automático”
+
+o envía sugerencia por WhatsApp
+
+
+
+
+
+
+
+===== SECCIÓN 1038 — ✔ Flujo de pago con Flow.cl =====
+
+
+✔ Flujo de pago con Flow.cl
+
+Simulación de pago ultra pequeña ($5 pesos test).
+(No se cobra realmente).
+Flow permite callbacks simulados.
+
+Si falla:
+
+varías funcionalidades quedan inutilizables
+
+alerta roja inmediata
+
+
+
+
+
+===== SECCIÓN 1170 — 🟧 Módulo 4 — PAGOS Flow.cl =====
+
+
+🟧 Módulo 4 — PAGOS Flow.cl
+
+Incluye:
+
+Webhooks verificados
+
+Estado pendiente/completado/fallido
+
+Conciliación automática
+
+Cierre de caja automático
+
+Reporte diario
+
+
+
+
+
+===== SECCIÓN 1198 — 🟦 FASE 7 — PAGOS FLOW (Día 39–42) =====
+
+
+🟦 FASE 7 — PAGOS FLOW (Día 39–42)
+
+Objetivo: Integrar pagos reales.
+
+✔ Crear comercio Flow
+
+[ ] Configurar API Key
+
+[ ] Configurar secreto
+
+[ ] Configurar Webhook
+
+
+✔ Integración
+
+[ ] Crear orden Flow
+
+[ ] Redirigir usuario
+
+[ ] Recibir Webhook
+
+[ ] Verificar pago
+
+[ ] Actualizar pedido
+
+
+✔ Cierre del día
+
+[ ] Conciliar Flow
+
+[ ] Registro de ventas
+
+[ ] Tickets digitales
+
+
+

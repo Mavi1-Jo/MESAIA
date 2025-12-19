@@ -1,0 +1,39 @@
+=== MÓDULO 17 — 17_logica_de_negocio ===
+
+
+
+===== SECCIÓN 17 — 7. Flujos clave (lo que pasa “por dentro”) =====
+
+
+7. Flujos clave (lo que pasa “por dentro”)
+
+7.1 Flujo 1 — Cliente pide y come
+
+1. Cliente escanea QR → App Mesa IA.
+
+2. Ve menú (cache + /api/menu).
+
+3. Le habla a la IA:
+“Quiero 2 Gohan y una bebida zero”
+
+4. Backend:
+Whisper (si es audio)
+IA → intención + ítems
+actualiza pending_carts
+responde con resumen del pedido
+
+5. Cliente confirma:
+IA pasa a pre-check (riesgo / pago anticipado)
+si OK: se crea order + order_items
+se envía al KDS por Realtime
+
+6. Cocina:
+marca estados
+“listo” y “entregado”
+
+7. Cliente:
+puede pagar con Flow o en caja
+
+8. Cierre:
+se concilian pagos
+se actualiza calidad y métricas

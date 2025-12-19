@@ -1,0 +1,53 @@
+# Archivos y directorios a ignorar en análisis de seguridad
+# Este archivo evita falsos positivos en herramientas de seguridad
+
+# Build y compilación
+.next/
+out/
+build/
+dist/
+node_modules/
+
+# Archivos de configuración (no contienen código ejecutable)
+*.config.js
+*.config.ts
+*.config.mjs
+jest.config.js
+tsconfig.json
+postcss.config.mjs
+next-env.d.ts
+
+# Archivos de documentación
+docs/
+*.md
+README.md
+
+# Archivos de test (no se ejecutan en producción)
+tests/
+**/*.test.ts
+**/*.test.tsx
+**/*.test.js
+**/*.test.jsx
+**/*.spec.ts
+**/*.spec.tsx
+
+# Coverage
+coverage/
+*.lcov
+
+# Archivos de mock (solo para testing)
+**/mocks/
+**/__mocks__/
+
+# Archivos generados
+*.html
+*.css
+
+# Archivos de configuración de IDE
+.vscode/
+.idea/
+
+# Archivos de sistema
+.DS_Store
+Thumbs.db
+

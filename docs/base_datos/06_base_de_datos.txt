@@ -1,0 +1,334 @@
+=== MÓDULO 06 — 06_base_de_datos ===
+
+
+
+===== SECCIÓN 14 — 4. Capa de Datos (Supabase / Postgres) =====
+
+
+4. Capa de Datos (Supabase / Postgres)
+
+Aquí vive el “cerebro de estado”: lo que pasó, pasa y va a pasar.
+
+Tienes grandes grupos de tablas:
+
+4.1 Identidad y multi-tenant
+
+chains → cadenas/grupos
+restaurants → restaurantes
+tables → mesas
+users / auth.users → usuarios
+chain_users / restaurant_users → relaciones usuario–cadena/restaurante + roles
+
+4.2 Menú y stock
+
+chain_menu_items → menú corporativo
+menu_items → menú por restaurante
+menu_categories
+ingredients (si usas insumos)
+ingredient_stock / stock_events
+
+4.3 Pedidos y flujo de servicio
+
+customer_sessions → sesión por mesa/visita
+pending_carts + pending_cart_items → carrito antes de confirmación
+orders → pedido definitivo
+order_items → platos por pedido
+order_status_history → historial de estados
+
+4.4 Pagos
+
+payments → pagos / estados
+payment_providers → Flow, etc.
+
+4.5 Comportamiento y calidad
+
+customer_behavior → eventos (preguntas, quejas, preferencias)
+customer_support_sessions → sesiones de soporte
+quality_metrics / vistas (vw_order_times, vw_daily_quality_metrics)
+
+4.6 Marketing
+
+coupons
+campaigns
+campaign_results
+
+4.7 QA y monitoreo
+
+qa_tests → resultados de tests automatizados
+qa_daily_summary → resumen diario de salud
+logs técnicos (si los guardas)
+
+Todo con RLS para asegurar que un restaurante nunca vea datos de otro.
+
+
+===== SECCIÓN 40 — 🟧 3. CAPA DE DATOS (Supabase / Postgres) =====
+
+
+🟧 3. CAPA DE DATOS (Supabase / Postgres)
+
+La base de datos está organizada en subsistemas.
+
+
+===== SECCIÓN 41 — 🟫 3.1 Tablas multi-tenant =====
+
+🟫 3.1 Tablas multi-tenant
+
+chains
+restaurants
+restaurant_users
+chain_users
+tables
+
+
+===== SECCIÓN 101 — 🟩 4. Crear las tablas base en Supabase (SQL) =====
+
+
+🟩 4. Crear las tablas base en Supabase (SQL)
+
+Ahora vamos a crear el corazón de la base de datos.
+
+En Supabase:
+
+1. Ve a SQL Editor.
+2. Crea una nueva query.
+3. Pega lo siguiente y ejecútalo:
+
+-- 1) Tabla de restaurantes
+create table if not exists public.restaurants (
+  id uuid primary key default gen_random_uuid(),
+  name text not null,
+  slug text unique, -- para URLs tipo /r/mi-restaurante
+  owner_email text,
+  country text,
+  city text,
+  timezone text default 'America/Santiago',
+  is_active boolean default true,
+  created_at timestamptz default now(),
+  updated_at timestamptz default now()
+);
+
+-- 2) Tabla de mesas
+create table if not exists public.tables (
+  id uuid primary key default gen_random_uuid(),
+  restaurant_id uuid not null references public.restaurants(id) on delete cascade,
+  name text not null,              -- Ej: "Mesa 4", "Terraza 2"
+  qr_token uuid not null default gen_random_uuid(), -- para QR seguro
+  is_active boolean default true,
+  created_at timestamptz default now()
+);
+
+-- 3) Tabla de sesiones de chat (cada visita de un cliente)
+create table if not exists public.chat_sessions (
+  id uuid primary key default gen_random_uuid(),
+  restaurant_id uuid references public.restaurants(id) on delete set null,
+  table_id uuid references public.tables(id) on delete set null,
+  device_fingerprint text, -- para antifraude
+  started_at timestamptz default now(),
+  last_seen_at timestamptz default now(),
+  ended_at timestamptz,
+  status text default 'active' -- 'active', 'closed'
+);
+-- 4) Tabla de mensajes del chat
+create table if not exists public.chat_messages (
+  id uuid primary key default gen_random_uuid(),
+  session_id uuid not null references public.chat_sessions(id) on delete cascade,
+  role text not null,     -- 'user', 'assistant', 'system'
+  content text not null,  -- mensaje en texto plano
+  created_at timestamptz default now()
+);
+
+Si todo va bien, las 4 tablas quedarán creadas.
+
+
+
+===== SECCIÓN 131 — 🟦 1. Crear tablas de menú en Supabase =====
+
+
+🟦 1. Crear tablas de menú en Supabase
+
+Vamos a crear:
+
+menu_categories → categorías (Entradas, Fondos, Postres, Bebidas, etc.)
+menu_items → platos concretos (Lomo vetado, Ensalada César, etc.)
+En Supabase → SQL Editor, crea una nueva query y pega:
+
+-- 1) Categorías de menú por restaurante
+create table if not exists public.menu_categories (
+  id uuid primary key default gen_random_uuid(),
+  restaurant_id uuid not null references public.restaurants(id) on delete cascade,
+  name text not null,           -- Ej: "Entradas", "Platos de fondo", "Postres"
+  description text,
+  position int default 0,       -- Para ordenar las categorías en el menú
+  is_active boolean default true,
+  created_at timestamptz default now(),
+  updated_at timestamptz default now()
+);
+
+-- 2) Ítems de menú (platos) por restaurante y categoría
+create table if not exists public.menu_items (
+  id uuid primary key default gen_random_uuid(),
+  restaurant_id uuid not null references public.restaurants(id) on delete cascade,
+  category_id uuid references public.menu_categories(id) on delete set null,
+  name text not null,           -- Ej: "Lomo vetado a la parrilla"
+  description text,
+  price_clp int not null,       -- Precio en pesos chilenos
+  is_available boolean default true,
+
+  -- Stock simple por plato (modelo realista)
+  stock_quantity int,           -- null = no se controla stock, número = porciones disponibles
+  stock_status text default 'available', -- 'available', 'low', 'soldout'
+
+  -- Flags para IA
+  is_recommended boolean default false,
+  is_chef_special boolean default false,
+
+  created_at timestamptz default now(),
+  updated_at timestamptz default now()
+);
+
+-- Índices útiles
+create index if not exists idx_menu_items_restaurant
+  on public.menu_items (restaurant_id);
+
+create index if not exists idx_menu_items_category
+  on public.menu_items (category_id);
+
+Ejecuta la query.
+Si no hay errores, ya tienes el modelo base del menú.
+
+
+===== SECCIÓN 306 — 2️⃣ Tablas nuevas en Supabase para comportamiento =====
+
+2️⃣ Tablas nuevas en Supabase para comportamiento
+
+🧱 2.1. Tabla customer_sessions
+
+Representa un cliente en una visita (física o virtual).
+
+Campos sugeridos:
+
+id (uuid, PK)
+restaurant_id (uuid, FK → restaurants.id)
+table_id (uuid, nullable) → solo si es mesa física
+channel (text) → "mesa" | "delivery" | "pickup" | "reserva" | "whatsapp"
+device_fingerprint (text, nullable) → si usas FingerprintJS o similar
+started_at (timestamp, default now())
+ended_at (timestamp, nullable)
+order_id (uuid, nullable) → si hubo pedido asociado
+spent_amount (numeric, nullable) → total gastado en esa sesión
+language (text, ej: "es", "en")
+notes (text, nullable) → para observaciones internas si algún día se usan
+
+Esto permite saber:
+
+> “En esta sesión, en esta mesa, este canal, se gastó tanto.”
+
+
+
+===== SECCIÓN 514 — 🟩 2. Crear tablas de Reservas en Supabase =====
+
+
+🟩 2. Crear tablas de Reservas en Supabase
+
+2.1. Tabla reservations
+
+CREATE TABLE reservations (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  restaurant_id uuid NOT NULL REFERENCES restaurants(id),
+  customer_name text NOT NULL,
+  customer_phone text,
+  customer_email text,
+  party_size integer NOT NULL,
+  reservation_date date NOT NULL,
+  reservation_time time NOT NULL,
+  table_code text,  -- mesa asignada opcional
+  status text NOT NULL DEFAULT 'pending', 
+  -- pending, confirmed, cancelled, no_show, arrived
+  created_at timestamptz DEFAULT now(),
+  notes text
+);
+
+2.2. Tabla de reglas del restaurante
+
+ALTER TABLE restaurants
+ADD COLUMN IF NOT EXISTS max_reservations_per_slot integer DEFAULT 10,
+ADD COLUMN IF NOT EXISTS reservation_slot_minutes integer DEFAULT 60,
+ADD COLUMN IF NOT EXISTS auto_cancel_reservation_minutes integer DEFAULT 20;
+
+Estas reglas controlan:
+
+cuántas reservas permitir por hora,
+
+duración de cada reserva,
+
+si cancelar reservas no confirmadas.
+
+
+
+
+
+===== SECCIÓN 788 — 5.3. Mantener tablas limpias =====
+
+
+5.3. Mantener tablas limpias
+
+Cada día:
+
+mover logs a una tabla de logs_archivo
+
+truncar sesiones viejas
+
+limpiar contextos viejos
+
+
+Rutina automática (n8n):
+
+DELETE FROM conversation_context 
+WHERE updated_at < now() - interval '48 hours';
+
+
+
+
+===== SECCIÓN 1031 — 1️⃣ Nuevas tablas para rastreo de QA =====
+
+
+1️⃣ Nuevas tablas para rastreo de QA
+
+qa_tests
+
+Campo	Tipo	Función
+
+id	uuid	PK
+test_name	text	“Ping Backend API”, “KDS health”, “Menu sync”
+type	text	“critical”, “warning”, “info”
+status	text	“ok”, “fail”, “auto-fixed”
+description	text	descripción del test
+details	jsonb	logs
+restaurant_id	uuid	optional
+chain_id	uuid	optional
+executed_at	timestamptz	fecha
+
+
+
+
+
+===== SECCIÓN 1074 — ✔ Tablas grandes → particionamiento por fecha =====
+
+
+✔ Tablas grandes → particionamiento por fecha
+
+Como:
+
+orders
+order_items
+qa_tests
+
+Supabase permite crear “table partitioning” basado en fecha:
+
+2025_orders_01
+2025_orders_02
+…
+
+Esto reduce costos en consultas hasta 80%.
+
+

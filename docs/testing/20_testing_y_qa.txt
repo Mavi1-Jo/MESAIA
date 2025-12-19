@@ -1,0 +1,170 @@
+=== MÓDULO 20 — 20_testing_y_qa ===
+
+
+
+===== SECCIÓN 233 — 🟧 5. Pruebas en local =====
+
+
+🟧 5. Pruebas en local
+
+1. Arranca:
+
+npm run dev
+
+2. Entra en:
+
+http://localhost:3000/mesa/TU_QR_TOKEN
+
+3. Pregunta algo normal:
+
+> “¿Qué plato recomiendas si no como carne?”
+
+La IA debería responder solo con texto.
+
+En Network → /api/chat/ai deberías ver la respuesta con:
+
+answer (texto)
+actions: []
+
+4. Ahora escribe algo tipo:
+
+
+
+> “Quiero pedir 2 lomos vetados a la parrilla y 1 jugo natural de frutilla.”
+
+Si el prompt está bien:
+
+la IA responderá algo amable,
+y el fullContent incluirá un bloque <mesaia_actions>....
+
+En el JSON de /api/chat/ai deberías ver:
+
+answer (solo la parte visible, sin el bloque)
+actions con entries suggest_add_item.
+Para los platos que existan con ese nombre exacto, menu_item_id ≠ null.
+
+Si menu_item_id sale null:
+
+Revisa que en la BD el nombre sea exactamente el mismo que la IA está poniendo en menu_item_name.
+
+Si ves diferencias, puedes:
+
+afinar descripciones en el menú,
+o en el futuro implementar matching más flexible (case-insensitive, etc.).
+
+
+===== SECCIÓN 705 — 1.3. Vista de Pruebas Activas (Supabase) =====
+
+
+1.3. Vista de Pruebas Activas (Supabase)
+
+Liste:
+
+restaurantes en prueba
+
+fecha de signup
+
+días restantes
+
+“actividad” (si están usando el sistema)
+
+% de configuración completada (mesas, menú, QR)
+
+
+Esto te permitirá saber quiénes necesitan:
+
+recordatorio
+
+ayuda
+
+seguimiento
+
+
+
+
+
+===== SECCIÓN 790 — 🟦 7. Pruebas de estrés (stress testing) =====
+
+
+🟦 7. Pruebas de estrés (stress testing)
+
+Debes testear:
+
+1.000 pedidos simultáneos
+
+carga de cocina
+
+chatbot de 50 clientes simultáneos
+
+pasa contanto con:
+
+
+Herramientas recomendadas:
+
+k6 (open-source)
+
+Locust
+
+Artillery
+
+
+Ejemplo:
+
+k6 run loadtest.js
+
+Para simular:
+
+20 pedidos por segundo
+
+100 escaneos de QR simultáneos
+
+500 chats activos
+
+
+
+
+
+===== SECCIÓN 1217 — ⭐ 6. Pruebas automáticas (QA) =====
+
+
+⭐ 6. Pruebas automáticas (QA)
+
+Un SaaS serio necesita:
+
+testing de carrito
+
+testing de IA
+
+testing de pago
+
+testing de QR
+
+testing de reservas
+
+testing de envío a cocina
+
+
+Puede automatizarse con:
+
+Playwright
+
+Cypress
+
+Flow test suite
+
+
+Esto baja la probabilidad de fallos.
+
+
+
+
+===== SECCIÓN 1234 — 🟫 11. Pruebas automáticas (QA) =====
+
+
+🟫 11. Pruebas automáticas (QA)
+
+Día para integrar:
+👉 Día 58 (Cierre técnico del sistema antes de escalar)
+porque en ese día se prepara escalar y es donde corresponde agregar el sistema de testeo.
+
+

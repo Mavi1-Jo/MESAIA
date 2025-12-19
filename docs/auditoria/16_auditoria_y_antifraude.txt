@@ -1,0 +1,262 @@
+=== MÓDULO 16 — 16_auditoria_y_antifraude ===
+
+
+
+===== SECCIÓN 29 — 🟫 Módulo QR Antifraude =====
+
+
+🟫 Módulo QR Antifraude
+
+Mejoras integradas día 9:
+
+Generación de QR firmado (HMAC + timestamp)
+Validación al abrir menú
+Device fingerprint para detectar clonación
+Alertas si hay QR sospechosos
+
+
+===== SECCIÓN 154 — 🚀 DÍA 9 — Sistema de Sesiones de Cliente (chat_sessions) + tracking inicial antifraude =====
+
+
+🚀 DÍA 9 — Sistema de Sesiones de Cliente (chat_sessions) + tracking inicial antifraude
+
+🎯 Objetivo del día
+
+Hoy vas a crear:
+
+1. Tabla chat_sessions (núcleo del comportamiento del cliente).
+2. Creación automática de sesión al entrar a /mesa/[token].
+3. Registro de:
+
+mesa
+restaurante
+fecha/hora
+tipo de dispositivo
+fingerprint del navegador (light version)
+idioma del cliente
+4. Creación de sesión sin login, totalmente automática.
+5. Dejar base para logs de IA, pedidos y mensajería.
+
+Este día es muy importante, porque:
+
+> Sin esto NO puedes conectar pedidos, IA, audio ni antifraude.
+
+
+===== SECCIÓN 163 — 🟩 9. Qué lograste hoy (clave para IA y antifraude) =====
+
+
+🟩 9. Qué lograste hoy (clave para IA y antifraude)
+
+Hoy dejaste listo el pilar más importante del sistema:
+
+✔ cada visita genera una sesión
+✔ podrás conectarle mensajes de IA
+✔ podrás conectarle pedidos
+✔ podrás bloquear comportamientos sospechosos
+✔ podrás saber cómo se comporta el cliente
+✔ podrás guardar todo para estadísticas posteriores
+✔ podrás detectar cuando un cliente habló con IA, pidió algo y no pagó
+
+Este componente es exactamente el que usan:
+
+McDonalds Kiosks
+Starbucks Mobile Ordering
+PedidosYa KDS
+UberEats POS
+Amazon GO kiosks
+
+Y tú ya lo tienes base.
+
+
+===== SECCIÓN 177 — Con esto, el DÍA 9 queda totalmente alineado con todo lo que hablamos: QR seguros, antifraude, confianza visual y monitoreo. =====
+
+
+Con esto, el DÍA 9 queda totalmente alineado con todo lo que hablamos: QR seguros, antifraude, confianza visual y monitoreo.
+—---
+
+Vamos con el DÍA 10 🔥
+Hoy MESA IA empieza a tener chat real (texto) y a guardar todo lo que el cliente escribe.
+
+
+===== SECCIÓN 253 — 🟥 6. Seguridad y antifraude básico que ya tienes con esto =====
+
+
+🟥 6. Seguridad y antifraude básico que ya tienes con esto
+
+Con lo que construiste hasta hoy:
+
+1. No hay pedidos “fantasma”:
+
+solo se puede confirmar un pedido que:
+
+existe
+está vinculado a una sesión + mesa + restaurante
+tiene al menos un ítem en order_items.
+
+2. No pueden modificar un pedido confirmado:
+
+add-item solo funciona si status === 'draft'.
+
+Después de confirmar, cualquier intento desde la IA de agregar ítems chocará contra esa validación.
+
+3. Puedes exigir pago antes de enviar a cocina:
+
+la lógica de cocina que implementes más adelante puede ser:
+
+solo mostrar pedidos con status = 'paid'
+o, si el restaurante prefiere, pending_payment, etc.
+
+4. Trazabilidad:
+
+confirmed_at + payment_method + subtotal/total te dejan registros claros para auditoría y conciliación.
+
+
+===== SECCIÓN 634 — 🚀 DÍA 42 — SEGURIDAD TOTAL (Protección Técnica + Legal + Backups + Auditoría) =====
+
+
+🚀 DÍA 42 — SEGURIDAD TOTAL (Protección Técnica + Legal + Backups + Auditoría)
+
+🎯 Objetivo del día
+
+Hoy vas a:
+
+1. Blindar Supabase con reglas RLS avanzadas.
+
+
+2. Configurar seguridad de Vercel (env vars, rate limiting, bloqueo de IP).
+
+
+3. Implementar copias de seguridad automáticas.
+
+
+4. Configurar un Firewall de Aplicación (gratuito).
+
+
+5. Proteger el QR ante ataques.
+
+
+6. Proteger la IA de inyección de prompts (MUY importante).
+
+
+7. Crear sistema de auditoría completa (logs de actividad).
+
+
+8. Preparar bases de “protección legal” para Chile (Políticas, Términos, Cookies).
+
+
+9. Crear un sistema de recuperación ante fallos (Disaster Recovery).
+
+
+
+Hoy tu SaaS se vuelve “enterprise”.
+
+
+
+
+===== SECCIÓN 641 — 🟥 7. Auditoría de Actividad (logs de seguridad) =====
+
+
+🟥 7. Auditoría de Actividad (logs de seguridad)
+
+Crear tabla:
+
+CREATE TABLE audit_logs (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id uuid,
+  restaurant_id uuid,
+  action text,
+  details jsonb,
+  created_at timestamptz DEFAULT now()
+);
+
+Cada vez que alguien:
+
+edite un plato,
+
+cambie un price,
+
+modifique una mesa,
+
+cancele un pedido,
+
+actualice estado en cocina,
+
+
+inserta:
+
+await supabase.from("audit_logs").insert({
+  user_id: currentUser,
+  restaurant_id: currentRestaurant,
+  action: "update_menu_item",
+  details: { item_id, old_price, new_price }
+});
+
+Esto te protege legalmente ante disputas.
+
+
+
+
+===== SECCIÓN 891 — 4️⃣ Auditoría Completa =====
+
+
+4️⃣ Auditoría Completa
+
+Registro de:
+
+cambios de precio
+
+cambios de stock
+
+cambios de menú
+
+cambios de reservas
+
+cierres de caja
+
+errores
+
+fallas de conexión
+
+
+Esto da confianza.
+Ningún POS barato lo trae.
+
+
+
+
+===== SECCIÓN 932 — 🟥 3. AUDITORÍA TOTAL DE EMPLEADOS (imprescindible) =====
+
+
+🟥 3. AUDITORÍA TOTAL DE EMPLEADOS (imprescindible)
+
+Cada acción queda guardada:
+
+- quién cambió un precio
+- quién puso un plato como agotado
+- quién abrió o cerró caja
+- quién modificó horarios
+- quién borró algo
+- quién agregó un plato
+
+Y guarda:
+
+fecha
+
+hora
+
+IP
+
+ubicación (opcional)
+
+dispositivo
+
+
+Cualquier intento extraño genera alerta:
+
+> “Se detectó un cambio atípico en el stock del EBI FURAI.”
+
+
+
+Esto protege al restaurante y a ti.
+
+

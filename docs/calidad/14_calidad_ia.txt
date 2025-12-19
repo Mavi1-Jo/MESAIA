@@ -1,0 +1,384 @@
+=== MÓDULO 14 — 14_calidad_ia ===
+
+
+
+===== SECCIÓN 5 — 🧩 FASE 5 — Calidad, promociones, soporte (Día 45 al 57) =====
+
+
+🧩 FASE 5 — Calidad, promociones, soporte (Día 45 al 57)
+
+El “cerebro” del sistema.
+
+Día 45 — Métricas de servicio del día
+
+Tiempos de cocina.
+Tiempos de entrega.
+Reclamos.
+
+Día 46 — Métricas de calidad histórica
+
+IA detecta patrones.
+
+Día 47 — Panel de satisfacción
+
+Score IA.
+
+Día 48 — Detección de problemas por IA
+
+Automático:
+
+platos problemáticos
+garzones lentos
+tiempos fuera de norma
+Día 49 — Análisis por plato
+
+Qué vende más / menos.
+Combinaciones típicas.
+
+Día 50 — Panel de Calidad IA (élite)
+
+Alertas vivas.
+Recomendaciones automáticas.
+Análisis en tiempo real.
+
+Día 51 — Cálculo de demanda
+
+IA predice los pedidos del día.
+
+Día 52 — Identificación de horario peak
+
+Reglas para personal.
+
+Día 53 — Preparación anticipada
+
+IA sugiere preparar platos antes.
+
+Día 54 — Control de porciones inteligentes
+
+Ahorro en costos.
+
+Día 55 — Promociones y cupones IA
+
+Marketing inteligente.
+
+Cupones según situación real.
+Campañas automáticas.
+
+Día 56 — Retención de clientes
+
+IA detecta clientes que no vuelven.
+Activa cupones.
+
+Día 57 — Soporte híbrido IA + humano
+
+IA resuelve el 95%.
+Escalamiento solo en casos críticos.
+Modo mesero digital.
+
+
+===== SECCIÓN 37 — 🟫 Módulo Calidad IA =====
+
+
+🟫 Módulo Calidad IA
+
+Mejoras día 50:
+
+Tiempos de plato
+Reclamos
+Problemas por mesa
+Detecta patrones (platos lentos, garzones lentos)
+IA produce reporte diario con acciones sugeridas
+
+
+===== SECCIÓN 45 — 🟫 3.5 Calidad =====
+
+
+🟫 3.5 Calidad
+
+quality_metrics
+reclamos
+tiempos_por_plato
+customer_behavior
+
+
+===== SECCIÓN 50 — 4.2 IA Calidad =====
+
+
+4.2 IA Calidad
+
+Analiza reclamos
+Analiza tiempos reales
+Detecta patrones
+Recomienda mejoras
+
+
+===== SECCIÓN 64 — 🟦 FASE 6 — Calidad de Servicio + IA avanzada (Días 45–55) =====
+
+
+🟦 FASE 6 — Calidad de Servicio + IA avanzada (Días 45–55)
+
+✔ IA Calidad (día 50)
+
+[ ] Módulo para medir:
+
+tiempos cocina
+tiempos entrega
+platos con más reclamos
+problemas diarios
+
+[ ] Resumen IA diario
+[ ] Alertas automáticas
+
+✔ Registro de reclamos y soporte (día 57)
+
+[ ] Tabla customer_support_sessions
+[ ] Clasificación IA del reclamo
+[ ] Soporte híbrido IA + humano
+[ ] Respuestas sugeridas
+[ ] Métrica de satisfacción
+
+✔ Marketing IA (día 55)
+
+[ ] Crear tabla coupons
+[ ] Crear tabla campaigns
+[ ] IA genera campañas automáticas
+[ ] IA ofrece cupones a clientes correctos
+[ ] Panel mide resultados
+
+
+===== SECCIÓN 813 — 📊 DÍA 50.1 — PANEL DE CALIDAD DE SERVICIO + ALERTAS DE IA =====
+
+
+📊 DÍA 50.1 — PANEL DE CALIDAD DE SERVICIO + ALERTAS DE IA
+
+🎯 Objetivo del día
+
+Crear un Panel de Calidad de Servicio que responda, casi en tiempo real:
+
+¿Estamos atendiendo bien hoy?
+
+¿Qué local/sucursal está fallando?
+
+¿Qué platos están generando problemas?
+
+¿Qué parte del flujo (toma de pedido, cocina, entrega, cobro) se está quedando atrás?
+
+¿Qué alertas importantes debo ver AHORA MISMO?
+
+
+Este panel usa:
+
+datos de orders, order_items, kitchen_status, customer_behavior
+
+IA para resumir y detectar patrones
+
+reglas automáticas para alertar al dueño
+
+
+Se convierte en la pantalla que un dueño vería todos los días.
+
+
+
+
+===== SECCIÓN 815 — 2️⃣ Métricas clave de calidad que vamos a mostrar =====
+
+
+2️⃣ Métricas clave de calidad que vamos a mostrar
+
+Para cada restaurante (y cadena, si aplica):
+
+⏱️ Tiempos
+
+Tiempo de toma de pedido
+(desde que abre sesión hasta que confirma pedido)
+
+Tiempo de preparación
+(desde que llega a cocina hasta “listo”)
+
+Tiempo de entrega en mesa
+(desde “listo” hasta “entregado”)
+
+
+🍽️ Calidad percibida
+
+Usando customer_behavior:
+
+número de quejas (“complaint”) por día
+
+número de feedback positivo (“feedback” con sentimiento positivo)
+
+platos con más quejas
+
+motivos comunes ("frío", "salado", "crudo", "demora", etc.)
+
+
+⚠️ Incidentes
+
+pedidos cancelados después de entrar a cocina
+
+pedidos reclamados (por conversación con IA)
+
+pedidos rehechos (“repeat_order” con queja previa)
+
+
+📈 KPIs de calidad resumidos
+
+“Índice de satisfacción IA” (0–100)
+
+“Índice de tiempos de servicio” (verde/amarillo/rojo)
+
+Tags de riesgo:
+
+“demora alta”
+
+“quejas en aumento”
+
+“plato problemático”
+
+
+
+
+
+
+===== SECCIÓN 816 — 3️⃣ Estructura del Panel de Calidad en el frontend =====
+
+
+3️⃣ Estructura del Panel de Calidad en el frontend
+
+En el panel del restaurante, creas una sección:
+
+> “Calidad y Experiencia del Cliente”
+
+
+
+Con 4 bloques principales:
+
+1. Estado general hoy (semáforo + resumen corto de IA)
+
+
+2. Tiempos promedio y distribución
+
+
+3. Platos y problemas destacados
+
+
+4. Alertas y sugerencias de IA
+
+
+
+
+
+
+===== SECCIÓN 818 — 5️⃣ Índices de calidad (score 0–100) =====
+
+
+5️⃣ Índices de calidad (score 0–100)
+
+Para que el panel sea fácil de leer, defines 2 índices:
+
+⭐ Índice de Tiempos (0–100)
+
+Ejemplo de fórmula:
+
+si avg_time_to_kitchen <= 3 min → excelente
+
+si avg_time_in_kitchen <= 15 min → excelente
+
+si avg_time_to_table <= 5 min → excelente
+
+
+Puedes construir algo simple:
+
+score_tiempos = 100
+- penalizar por cada minuto sobre umbral
+- limitar score mínimo en 0
+
+⭐ Índice de Satisfacción (0–100)
+
+Basado en:
+
+proporción de feedback positivo / negativo
+
+número de quejas por cada 100 pedidos
+
+gravedad de las quejas (IA puede clasificar gravedad: baja, media, alta)
+
+
+Esto lo puedes hacer en una Edge Function que:
+
+agrupa datos del día
+
+llama a GPT con un prompt tipo:
+
+
+> “Con los siguientes datos, calcula un índice de satisfacción entre 0 y 100, y explica brevemente por qué. Devuélvelo en JSON.”
+
+
+
+
+
+
+===== SECCIÓN 822 — 9️⃣ Vista por horarios (calidad según la hora) =====
+
+
+9️⃣ Vista por horarios (calidad según la hora)
+
+Gráfico de:
+
+tiempo promedio de cocina por hora
+
+número de quejas por hora
+
+
+Esto ayuda a ver:
+
+“entre 13–14 hrs tenemos problemas”
+
+“en la noche funciona bien”
+
+
+Puedes usar:
+
+buckets de 1 hora: 10:00–11:00, 11:00–12:00, etc.
+
+calcular promedio de tiempos y quejas por bloque
+
+
+
+
+
+===== SECCIÓN 1215 — ⭐ 4. Panel de calidad de servicio =====
+
+
+⭐ 4. Panel de calidad de servicio
+
+IA detecta:
+
+tiempos de cocina muy altos
+
+problemas frecuentes
+
+platos con más devoluciones
+
+rubros con mayor ticket
+
+benchmarking
+
+comparación de rendimiento vs semanas anteriores
+
+
+Esto les encanta a los dueños.
+
+
+
+
+===== SECCIÓN 1232 — 🟧 9. Panel de calidad de servicio (tiempos + alertas) =====
+
+
+🟧 9. Panel de calidad de servicio (tiempos + alertas)
+
+Día para integrar:
+👉 Día 50 (Analytics del restaurante)
+porque en ese día construimos reportes, pero faltaba el módulo avanzado de calidad.
+
+

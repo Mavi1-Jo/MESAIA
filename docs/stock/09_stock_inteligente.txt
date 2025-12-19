@@ -1,0 +1,318 @@
+=== MÓDULO 09 — 09_stock_inteligente ===
+
+
+
+===== SECCIÓN 31 — 🟫 Módulo Stock =====
+
+
+🟫 Módulo Stock
+
+Mejoras integradas día 18:
+
+Stock por porciones (ingredientes → platos)
+Descuento automático según receta
+Prevención de platos pedidos sin stock
+
+Alerta de stock bajo
+“Plato agotado” en tiempo real
+
+
+===== SECCIÓN 265 — 🍽️ DÍA 18 — STOCK INTELIGENTE (Porciones Reales + Agotado Automático) =====
+
+
+
+
+
+🍽️ DÍA 18 — STOCK INTELIGENTE (Porciones Reales + Agotado Automático)
+
+🎯 Objetivo del día
+
+Diseñar e implementar un sistema de stock PERFECTO para restaurantes.
+
+Debe cumplir:
+
+1. Súper fácil para el restaurante
+2. No usa gramos ni recetas complejas
+3. Se basa en “porciones disponibles”
+4. Automático, sin tener que actualizar todo el día
+5. Compatible con IA, KDS, delivery, pickup y mesa
+6. Agotado automático real
+7. IA recomienda qué reponer, qué comprar y qué evitar
+
+
+===== SECCIÓN 267 — 🟥 2. Flujo general del stock =====
+
+
+🟥 2. Flujo general del stock
+
+✔ El restaurante NO ingresa recetas, gramajes ni ingredientes.
+
+A los restaurantes NO les gusta eso.
+
+✔ El restaurante ingresa SOLO UNA COSA:
+
+> “¿Cuántas porciones tengo HOY de este plato?”
+
+Ejemplos:
+
+12 platos de lasagna
+25 sushis California
+40 empanadas de pino
+15 hamburguesas clásicas
+
+✔ Cada venta → descuenta automáticamente 1 porción.
+✔ Cuando llega a 0 → se marca como agotado automáticamente.
+
+
+===== SECCIÓN 268 — 🟧 3. Panel del restaurante: Gestión de stock =====
+
+
+🟧 3. Panel del restaurante: Gestión de stock
+
+En el panel aparece por plato:
+
+🟩 Sushi California — 25 disponibles  
+🟨 Gohan Crispy — 7 disponibles  
+🟥 Hamburguesa Clásica — 0 (agotado)
+
+Acciones:
+
+[+] sumar porciones
+[-] restar porciones
+[activar/desactivar auto-descuento]
+editar niveles de alerta
+reabastecer rápido (+10, +20, +30)
+
+IMPORTANTE:
+Todo debe funcionar sin refrescar la página → usar Supabase Realtime.
+
+
+===== SECCIÓN 270 — 🟪 5. Cómo interactúa la IA con el stock =====
+
+
+🟪 5. Cómo interactúa la IA con el stock
+
+Cuando un cliente pregunta:
+
+> “¿Hay Gohan Crispy?”
+
+La IA responde usando stock:
+
+✔ Si disponible:
+
+> “Sí, tenemos 7 disponibles hoy.”
+
+✔ Si bajo stock:
+
+> “Sí, quedan pocas unidades, te recomiendo pedir pronto.”
+
+✔ Si agotado:
+
+> “Se agotó hace poco. ¿Quieres que te recomiende algo similar?”
+
+La IA usa:
+
+modelo del día 54
+ventas del día
+sugerencias de cross-selling
+productos similares con stock suficiente
+
+
+===== SECCIÓN 273 — 🟧 8. Automatización n8n del stock =====
+
+
+🟧 8. Automatización n8n del stock
+
+Configura en n8n:
+
+🔹 AUTOMATIZACIÓN 1 — Alerta diaria a las 10am
+
+IA revisa stock
+IA envía mensaje:
+
+> “Hoy te quedan pocas porciones de:
+
+Lasagna (3)
+Hamburguesa Clásica (4)
+Jugo Frutilla (2)”
+
+
+===== SECCIÓN 275 — 🔹 AUTOMATIZACIÓN 3 — Stock irregular =====
+
+
+🔹 AUTOMATIZACIÓN 3 — Stock irregular
+
+Si un plato rara vez se agota → sugiere reducir preparación.
+Si un plato siempre se agota temprano → sugiere preparar más.
+
+Ejemplo:
+
+> “El Gohan Crispy se agota siempre antes de las 2pm.
+Sugiero aumentar porciones de 20 a 30.”
+
+
+===== SECCIÓN 276 — 🟫 9. Interacción del cliente con stock =====
+
+
+🟫 9. Interacción del cliente con stock
+
+En la UI del cliente:
+
+✔ Si hay stock alto:
+
+No se muestra nada.
+
+✔ Si hay stock bajo:
+
+“¡Quedan pocas unidades!”
+
+✔ Si se agota mientras está viendo:
+
+Actualiza en vivo:
+
+> “Este plato se acaba de agotar. Te recomiendo X.”
+
+Esto evita frustración.
+
+
+
+===== SECCIÓN 277 — 🟦 10. Manejo del stock por múltiples restaurantes =====
+
+
+🟦 10. Manejo del stock por múltiples restaurantes
+
+Cada restaurante tiene su propio:
+
+menú
+stock
+alertas
+IA entrenada por local
+
+No se cruzan entre sí.
+
+
+===== SECCIÓN 892 — 5️⃣ Stock Global =====
+
+
+5️⃣ Stock Global
+
+Corporativo ve:
+
+stock de cada local
+
+insumos comunes
+
+rankings de uso
+
+alertas
+
+pedidos de insumos
+
+
+Tus módulos son:
+
+🥇 Stock Simple (por plato)
+🥈 Stock Avanzado (por insumo)
+
+
+
+
+===== SECCIÓN 905 — 🚀 DÍA 54 — IA PREDICTIVA: Ventas, Tiempos, Stock, Horarios Peak, Demora y Agotados =====
+
+
+🚀 DÍA 54 — IA PREDICTIVA: Ventas, Tiempos, Stock, Horarios Peak, Demora y Agotados
+
+🎯 Objetivo del día
+
+Hoy crearás 5 motores de predicción basados en IA:
+
+1. Predicción de ventas (día, semana, mes).
+
+
+2. Predicción de platos más pedidos por franja horaria.
+
+
+3. Predicción de tiempos de cocina por saturación.
+
+
+4. Predicción de agotados (“early warning”).
+
+
+5. Predicción de horarios peak y personal necesario.
+
+
+
+Y todo esto estará disponible en:
+
+Panel corporativo
+
+Panel administrador
+
+IA del restaurante
+
+IA del cliente (tiempos reales)
+
+Cocina
+
+Módulo de stock
+
+
+
+
+
+===== SECCIÓN 1041 — ✔ Test de stock =====
+
+
+✔ Test de stock
+
+Test:
+
+validar que la actualización de stock funciona
+
+validar que el cálculo de stock dinámico se guarda
+
+validar que no hay stock negativo
+
+
+
+
+
+===== SECCIÓN 1209 — ✔ 4. Validación de stock mejorada (evitar gramajes imposibles) =====
+
+
+✔ 4. Validación de stock mejorada (evitar gramajes imposibles)
+
+Me pediste una solución “realista” y NO complicada.
+Esa solución existe:
+
+> gestión por porciones, no por gramos
+con un contador simple por plato.
+
+
+
+Pero esto no quedó reflejado en los días de implementación.
+
+Debe agregarse:
+
+módulo de “porciones disponibles”
+
+agotado automático
+
+sugerencia IA para reducir compra de productos
+
+alerta IA cuando queden menos de X porciones
+
+
+
+
+
+===== SECCIÓN 1227 — 🟩 4. Stock por porciones + agotado automático =====
+
+
+🟩 4. Stock por porciones + agotado automático
+
+Día para integrar:
+👉 Día 18 (Stock dinámico)
+porque ahí definiste el control de stock, pero faltaba hacerlo realmente aplicable a restaurantes.
+
+

@@ -1,0 +1,545 @@
+=== MÓDULO 05 — 05_panel_corporativo ===
+
+
+
+===== SECCIÓN 4 — 🧩 FASE 4 — Multi-sucursal + restaurante corporativo (Día 32 al 44) =====
+
+
+🧩 FASE 4 — Multi-sucursal + restaurante corporativo (Día 32 al 44)
+Objetivo: producto enterprise-ready.
+
+Día 32 — Modo restaurante individual
+
+Reglas básicas simples.
+
+Día 33 — Plantillas de menú reutilizables
+
+Para acelerar onboarding.
+
+Día 34 — Diseño del panel corporativo
+
+Vista centralizada.
+
+Día 35 — Roles avanzados corporativos
+
+Dueño cadena, encargado general, analistas.
+
+Día 36 — Gráficos corporativos básicos
+
+Ventas por sucursal.
+Platos más vendidos.
+
+Día 37 — IA multinivel (cadena + local)
+
+IA aprende patrones generales y locales.
+
+Día 38 — Sincronización de cadena → sucursal
+
+Overrides locales permitidos.
+
+Día 39 — Precios locales vs corporativos
+
+Control exacto.
+
+Día 40 — Horarios, promociones y reglas globales
+
+Configuración masiva.
+
+Día 41 — Reportes multi-sucursal
+
+Comparativas.
+Ranking.
+
+Día 42 — Alertas corporativas
+
+Problemas detectados por IA.
+
+Día 43 — Carga de menú masiva
+
+Importador CSV/Excel.
+
+Día 44 — Módulo Cadena Completo (Enterprise)
+
+Multi-sucursal listo.
+IA corporativa.
+Sincronización inteligente.
+Menú global.
+Overrides.
+Roles multinivel.
+
+
+
+===== SECCIÓN 11 — 2.3 Panel Corporativo (Cadenas) =====
+
+
+2.3 Panel Corporativo (Cadenas)
+
+Igual tecnología, pero otro nivel:
+
+Ver todas las sucursales
+Menú corporativo (tabla chains, chain_menu_items)
+
+Configuración global:
+
+precios base
+políticas (pago anticipado, horarios, etc.)
+
+Reportes por sucursal:
+
+ventas
+calidad
+reclamos
+ranking de locales
+
+Alertas IA:
+
+sucursales con problemas
+platos conflictivos
+tiempos anormales
+
+
+===== SECCIÓN 25 — 🟦 1.3 PANEL CORPORATIVO (Cadenas) =====
+
+
+🟦 1.3 PANEL CORPORATIVO (Cadenas)
+
+Para grupos con múltiples sucursales.
+Funciones:
+
+Crear menú corporativo
+Ajustar precios por zona
+Rankings de sucursales
+Calidad por sucursal
+Inventario por sucursal
+Análisis avanzado con IA corporativa
+Acciones globales: campañas, configuraciones, promociones
+
+Mejoras integradas:
+
+IA que alerta sucursales problemáticas
+Comparación automática entre sedes
+Acciones sugeridas por IA (marketing, menú, horarios)
+
+
+===== SECCIÓN 685 — 🏢 DÍA 44.1 — MÓDULO DE CADENAS / MULTI-SUCURSAL / FRANQUICIAS =====
+
+
+🏢 DÍA 44.1 — MÓDULO DE CADENAS / MULTI-SUCURSAL / FRANQUICIAS
+
+🎯 Objetivo del día
+
+Habilitar que Mesa IA funcione no solo para un restaurante, sino para:
+
+cadenas con 2–50 locales
+
+franquicias
+
+restaurantes con cocina central
+
+empresas con diferentes marcas (“marcas fantasma”)
+
+
+Al final de este día tendrás:
+
+1. Un modelo de datos multi-tenant real.
+
+
+2. Panel superior llamado Corporativo / Grupo.
+
+
+3. Reglas claras para compartir o no compartir:
+
+menú
+
+stock
+
+precios
+
+recetas
+
+políticas
+
+
+
+4. IA capaz de aprender por local o por cadena.
+
+
+5. Gestión de roles multinivel.
+
+
+6. Reportes consolidados.
+
+
+
+Tu SaaS pasa de ser “para un restaurante” → a ser para cadenas completas (donde está el dinero grande).
+
+
+
+
+===== SECCIÓN 689 — 🧱 Tabla adicional: roles corporativos =====
+
+
+🧱 Tabla adicional: roles corporativos
+
+chain_users
+
+id
+
+chain_id
+
+user_id
+
+role:
+
+"chain_admin", "chain_manager", "chain_analyst"
+
+"local_manager", "chef", "cashier"
+
+
+
+
+
+
+===== SECCIÓN 691 — 3️⃣ Panel Corporativo (UI y funcionalidades) =====
+
+
+3️⃣ Panel Corporativo (UI y funcionalidades)
+
+Vista principal
+
+🍽️ Grupo: Sushihana Chile
+Sucursales activas: 12
+Pedidos totales hoy: 4.126
+Facturación hoy: $78.300.000
+Estado: 🟢 OK / 🟠 advertencias
+
+Menú
+
+Crear menú centralizado
+
+Enviar cambios a todas las sucursales
+
+Sincronizar cambios automáticamente
+
+Permitir overrides por sucursal:
+
+
+Ejemplo:
+
+> “Precio base: $10.990
+Precio sucursal Las Condes: $12.990
+Precio sucursal Concepción: $9.900”
+
+
+
+Reportes corporativos (Altamente vendible)
+
+Ventas por sucursal
+
+Platos más vendidos
+
+Platos con más quejas
+
+Satisfacción por local
+
+Desviaciones en costos y ticket promedio
+
+Alertas automáticas (IA)
+
+
+
+
+
+===== SECCIÓN 695 — 7️⃣ Reportes avanzados para cadenas (muy vendible) =====
+
+
+7️⃣ Reportes avanzados para cadenas (muy vendible)
+
+Incluye:
+
+🔹 Ranking de sucursales por ventas
+
+🔹 Ranking de sucursales por satisfacción
+
+🔹 Platos más vendidos por región
+
+🔹 Horarios peak por sucursal
+
+🔹 Problemas detectados por IA por sucursal
+
+🔹 Quejas por plato por sucursal
+
+🔹 Tiempo promedio de atención por sucursal
+
+🔹 Costos promedio por sucursal
+
+🔹 Alertas de IA:
+
+Ejemplo:
+
+> “Sucursal Mall Plaza:
+
+> 5 quejas por hamburguesas crudas
+
+3 demoras > 40 min
+
+8 clientes preguntaron por menú vegano (no disponible)”
+
+
+
+
+
+
+
+
+
+===== SECCIÓN 730 — 🟥 4. Estrategia de Expansión por Cadenas y Franquicias =====
+
+
+🟥 4. Estrategia de Expansión por Cadenas y Franquicias
+
+Aquí está el secreto:
+
+Si cierras una cadena con 5 o 10 locales, subes tu MRR en un solo trato.
+
+Cadenas objetivo:
+
+Juan Maestro
+
+Doggis
+
+Telepizza
+
+Taco Bell
+
+Papa Johns
+
+Dunkin
+
+Lavanderías
+
+Restaurantes con 3–12 sucursales
+
+Gorilas Cevichería
+
+Mr. Jack
+
+
+
+
+
+===== SECCIÓN 801 — 🟥 3. PLANES ESPECIALES PARA CADENAS (tu mayor mina de oro) =====
+
+
+🟥 3. PLANES ESPECIALES PARA CADENAS (tu mayor mina de oro)
+
+Para cadenas de:
+
+3 a 6 locales → $89.900 por local
+
+7 a 15 locales → $79.900 por local
+
+16 a 50 locales → $69.900 por local
+
+más de 50 → precio personalizado
+
+
+Cadena pequeña (4 locales):
+4 × $89.900 = $359.600 mensual
+
+Cadena mediana (12 locales):
+12 × $79.900 = $958.800 mensual
+
+Cadena grande (30 locales):
+30 × $69.900 = $2.097.000 mensual
+
+
+
+
+===== SECCIÓN 878 — 🚀 DÍA 53 — MÓDULO MULTI-SUCURSAL (CADENAS): Roles, Jerarquías, Contabilidad, Precios y Control Maestro =====
+
+
+🚀 DÍA 53 — MÓDULO MULTI-SUCURSAL (CADENAS): Roles, Jerarquías, Contabilidad, Precios y Control Maestro
+
+🎯 Objetivo del día
+
+Hoy vas a crear:
+
+1. Estructura multi-sucursal real (enterprise).
+
+
+2. Roles y permisos: corporativos, locales y operativos.
+
+
+3. Panel de control de cadena (dashboard avanzado).
+
+
+4. Informes por sucursal y consolidado.
+
+
+5. Módulo de auditoría (quién cambió qué).
+
+
+6. Estandarización de menús y precios.
+
+
+7. Administración unificada de-stock.
+
+
+8. Sistema de contabilidad y cierre global.
+
+
+9. Módulo de marketing centralizado.
+
+
+10. Modelo de precios premium para cadenas.
+
+
+
+Esto transforma MESA IA en una plataforma apta para:
+
+✔ cadenas pequeñas (3–9 locales)
+✔ cadenas medianas (10–25 locales)
+✔ cadenas grandes (30–100 locales)
+✔ expansión internacional en 6 meses
+
+Vamos paso a paso.
+
+
+
+
+===== SECCIÓN 881 — 👑 1) CORPORATIVO PREMIUM (dueño de la cadena) =====
+
+
+👑 1) CORPORATIVO PREMIUM (dueño de la cadena)
+
+Permisos:
+
+ver todos los restaurantes
+
+reportes globales
+
+sacar informes contables
+
+ver ventas por sucursal
+
+ver ventas globales
+
+administrar precios base
+
+ver errores de cocina
+
+editar menús globales
+
+crear promociones globales
+
+crear roles
+
+controlar reservas
+
+
+Ideal para: dueños, gerencia general.
+
+
+
+
+===== SECCIÓN 896 — 🟥 6. MODELO DE PRECIOS PARA CADENAS (muy rentable) =====
+
+
+🟥 6. MODELO DE PRECIOS PARA CADENAS (muy rentable)
+
+Este día es clave para tu éxito financiero.
+
+
+
+
+===== SECCIÓN 901 — 🟩 7. ¿Por qué las cadenas pagan más fácil? =====
+
+
+🟩 7. ¿Por qué las cadenas pagan más fácil?
+
+Porque MESA IA les resuelve el mayor dolor:
+
+👉 bajo control operativo
+👉 inconsistencia entre locales
+👉 errores humanos
+👉 falta de datos comparables
+👉 menús desordenados
+👉 tiempos de cocina que se disparan
+
+Ningún POS barato les resuelve esto.
+
+MESA IA sí.
+
+
+
+
+===== SECCIÓN 1098 — 🟥 MODELO 3 — “Plan Cadenas” (Enterprise) =====
+
+
+🟥 MODELO 3 — “Plan Cadenas” (Enterprise)
+
+Cobro por volumen:
+
+10 locales → USD 500 mensuales
+
+20 locales → USD 900
+
+50 locales → USD 1.800
+
+100 locales → USD 3.500
+
+
+A nivel de negocio, este modelo es oro.
+Una sola cadena puede darte todo tu ingreso objetivo mensual.
+
+
+
+
+===== SECCIÓN 1105 — 📢 PITCH 4 — (Para cadenas) =====
+
+
+📢 PITCH 4 — (Para cadenas)
+
+> “Mesa IA te permite controlar todas tus sucursales desde una sola pantalla: ventas, calidad, tiempos, reclamos, promociones y desempeño.
+
+Esto antes costaba millones. Hoy lo tienes en un QR.”
+
+
+
+
+
+
+===== SECCIÓN 1212 — ⭐ 1. Módulo de Cadenas / Múltiples Sucursales =====
+
+
+⭐ 1. Módulo de Cadenas / Múltiples Sucursales
+
+Cuando atiendas cadenas con 3–10 sucursales necesitarás:
+
+panel matriz
+
+menú centralizado
+
+reportes consolidados
+
+control de precios globales
+
+configuración por local
+
+
+Esto NO está en los 60 días.
+
+
+
+
+===== SECCIÓN 1229 — 🟫 6. Módulo multitienda para cadenas =====
+
+
+🟫 6. Módulo multitienda para cadenas
+
+Día para integrar:
+👉 Día 44 (Panel del restaurante expandido)
+porque ese día se trabaja el panel administrativo y es el punto perfecto para insertar “cadena / sucursales”.
+
+

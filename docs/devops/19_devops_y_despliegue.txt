@@ -1,0 +1,249 @@
+=== MÓDULO 19 — 19_devops_y_despliegue ===
+
+
+
+===== SECCIÓN 75 — 🟧 4. Configuración del servidor (Supabase + Vercel) =====
+
+
+🟧 4. Configuración del servidor (Supabase + Vercel)
+
+🔵 Paso 5: Crear cuenta en Supabase
+
+1. https://supabase.com
+2. Ingresa
+3. Crea un proyecto:
+
+Nombre: mesa-ia-prod
+Región: Santiago o más cercana
+Plan: Free por ahora
+
+4. Guarda:
+
+supabaseUrl
+anonKey
+serviceRoleKey
+
+
+===== SECCIÓN 76 — 🔵 Paso 6: Crear cuenta en Vercel =====
+
+
+🔵 Paso 6: Crear cuenta en Vercel
+
+1. https://vercel.com
+2. Conectar con GitHub
+3. Dar permisos al repositorio mesa-ia
+4. Listo.
+
+
+===== SECCIÓN 91 — 🟦 6. Conectar el repo a Vercel y hacer el primer deploy =====
+
+
+🟦 6. Conectar el repo a Vercel y hacer el primer deploy
+
+1. Ve a: https://vercel.com
+
+2. En el dashboard de Vercel, selecciona:
+
+“Add New…” → “Project”
+
+Vercel debería mostrarte tu repo mesa-ia (el de GitHub).
+
+3. Haz clic en Import en ese repositorio.
+
+4. Configuración que debe detectar:
+
+Framework: Next.js
+Root directory: / (raíz del repo)
+Build command: next build
+Output: .next
+
+5. Por ahora, NO agregues variables de entorno todavía. (Eso vendrá más adelante cuando conectemos Supabase y OpenAI).
+
+6. Haz clic en Deploy.
+
+Vercel va a:
+
+descargar tu código de GitHub
+instalar dependencias
+compilar
+desplegar el proyecto
+
+Al finalizar te dará una URL tipo:
+
+https://mesa-ia.vercel.app
+
+(o https://mesa-ia-xxxxx.vercel.app)
+Ábrela en el navegador.
+Si ves el mismo “MESA IA” que en tu localhost → éxito total del Día 2 ✅
+
+
+===== SECCIÓN 104 — 🟧 7. Subir cambios a GitHub y desplegar en Vercel =====
+
+
+🟧 7. Subir cambios a GitHub y desplegar en Vercel
+
+En la terminal:
+
+git add .
+git commit -m "feat: connect Supabase and add base schema (restaurants, tables, chat)"
+git push
+
+Vercel va a hacer un nuevo deploy automáticamente.
+
+Luego prueba en producción:
+
+https://tu-proyecto.vercel.app/debug
+
+(Busca la URL del proyecto en Vercel, sección “Deployments”).
+
+Si también ves el restaurante demo ahí → tu entorno en producción está conectando con Supabase igual que en local. Perfecto.
+
+
+===== SECCIÓN 115 — 🟦 7. Subir cambios a GitHub y Vercel =====
+
+
+🟦 7. Subir cambios a GitHub y Vercel
+
+En la terminal:
+
+git add .
+git commit -m "feat: basic restaurant admin panel (view restaurant + tables)"
+git push
+
+Vercel hará un nuevo deploy.
+
+Cuando termine, prueba en producción:
+
+https://TU_PROYECTO.vercel.app/r/demo-mesa-ia/admin
+
+(otra vez reemplaza demo-mesa-ia por tu slug real).
+
+Si se ve igual → tienes tu primer panel admin funcionando en producción 🎉
+
+
+===== SECCIÓN 125 — 🟧 7. Subir cambios a GitHub y desplegar en Vercel =====
+
+
+🟧 7. Subir cambios a GitHub y desplegar en Vercel
+
+En la terminal:
+
+git add .
+git commit -m "feat: public mesa view by qr token"
+git push
+
+Vercel hará un nuevo deploy.
+
+Cuando termine, ve a:
+
+https://TU_PROYECTO.vercel.app/mesa/TU_QR_TOKEN
+
+Usando el mismo token que probaste en local.
+
+Si ves la misma vista → ya tienes la vista del cliente funcionando en producción ✅
+
+
+===== SECCIÓN 135 — 🟧 5. Subir a GitHub y desplegar en Vercel =====
+
+
+🟧 5. Subir a GitHub y desplegar en Vercel
+
+En la terminal:
+
+git add .
+git commit -m "feat: add menu model and show basic menu on mesa page"
+git push
+
+Vercel desplegará de nuevo.
+
+Prueba en producción:
+
+https://TU_PROYECTO.vercel.app/mesa/TU_QR_TOKEN
+
+
+===== SECCIÓN 150 — 🟩 5. Subir cambios a GitHub y Vercel =====
+
+
+🟩 5. Subir cambios a GitHub y Vercel
+
+Cuando en local todo funcione:
+
+git add .
+git commit -m "feat: edit and soft-disable menu items from restaurant panel"
+git push
+
+Vercel desplegará un nuevo build.
+
+Luego prueba en producción:
+
+/r/TU_SLUG/admin
+
+/r/TU_SLUG/admin/menu/ITEM_ID/editar
+
+/mesa/TU_QR_TOKEN
+
+
+===== SECCIÓN 161 — 🟩 7. Subir cambios a GitHub + Vercel =====
+
+
+🟩 7. Subir cambios a GitHub + Vercel
+
+Cuando todo funcione:
+
+git add .
+git commit -m "feat: chat_sessions + client tracking + session creation"
+git push
+
+Vercel desplegará y podrás probar también en producción.
+
+
+===== SECCIÓN 187 — 🟩 9. Subir cambios a GitHub y Vercel =====
+
+
+🟩 9. Subir cambios a GitHub y Vercel
+
+Cuando funcione bien en local:
+
+git add .
+git commit -m "feat: basic chat logging for Mesa IA (sessions + chat_messages + chat box)"
+git push
+
+Vercel desplegará.
+
+Prueba en producción:
+
+https://TU_PROYECTO.vercel.app/mesa/TU_QR_TOKEN
+
+Haz una pregunta y revisa Supabase chat_messages.
+
+
+===== SECCIÓN 206 — 🟩 6. Subir cambios a GitHub y Vercel =====
+
+
+🟩 6. Subir cambios a GitHub y Vercel
+
+Cuando funcione bien en local:
+
+git add .
+git commit -m "feat: improved Mesa IA brain with restaurant profile and allergy/budget rules"
+git push
+
+Vercel va a desplegar.
+Prueba de nuevo preguntas en producción.
+
+
+===== SECCIÓN 1076 — 2️⃣ Optimización del hosting (Vercel) =====
+
+
+2️⃣ Optimización del hosting (Vercel)
+
+✔ Páginas estáticas cuando sea posible
+
+La vista del menú para clientes puede ser static + ISR
+
+Solo las partes dinámicas usan API
+
+
+Esto reduce costos de Vercel (que cobra por invocaciones).
+
+

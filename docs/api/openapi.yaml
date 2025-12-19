@@ -1,0 +1,1356 @@
+openapi: 3.1.0
+info:
+  title: MAVI IA API
+  version: 1.0.0
+  description: |
+    API completa para el sistema MAVI IA, incluyendo endpoints públicos para clientes
+    y endpoints administrativos para gestión del restaurante.
+    
+    ## Autenticación
+    
+    ### Endpoints Administrativos
+    Los endpoints bajo `/api/admin/*` requieren el header `x-api-key` con una clave
+    de administración válida configurada en `ADMIN_API_KEY`.
+    
+    ### Endpoints Públicos
+    Los endpoints bajo `/api/public/*` no requieren autenticación, pero algunos
+    pueden requerir tokens de validación de mesa.
+    
+    ### Endpoints Internos
+    Los endpoints bajo `/api/pedidos`, `/api/mesas`, `/api/pagos`, etc. pueden
+    requerir autenticación según el caso específico.
+  contact:
+    name: MAVI IA Support
+  license:
+    name: Proprietary
+
+servers:
+  - url: http://localhost:3000
+    description: Servidor de desarrollo local
+  - url: https://api.mesaia.cl
+    description: Servidor de producción (ejemplo)
+
+tags:
+  - name: Admin
+    description: Endpoints administrativos protegidos
+  - name: Public
+    description: Endpoints públicos para clientes
+  - name: Pedidos
+    description: Gestión de pedidos
+  - name: Mesas
+    description: Gestión de mesas y tokens
+  - name: Pagos
+    description: Procesamiento de pagos
+  - name: Reservas
+    description: Gestión de reservas
+  - name: Conciliación
+    description: Conciliación diaria
+
+paths:
+  # ========== ENDPOINTS ADMINISTRATIVOS ==========
+  /api/admin/generar-menu-ia:
+    post:
+      tags:
+        - Admin
+      summary: Generar contenido IA para el menú
+      description: |
+        Genera descripciones, tags y sugerencias de upsell usando IA para productos
+        del menú. Puede procesar todos los productos activos o solo aquellos sin
+        descripción IA.
+      operationId: generarMenuIA
+      security:
+        - ApiKeyAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - modo
+              properties:
+                modo:
+                  type: string
+                  enum: [todos, solo_vacios]
+                  description: |
+                    - `todos`: Procesa todos los productos activos
+                    - `solo_vacios`: Solo productos donde descripcion_ia es null o vacía
+              example:
+                modo: solo_vacios
+      responses:
+        '200':
+          description: Procesamiento completado
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  procesados:
+                    type: integer
+                    description: Cantidad total de productos procesados
+                  actualizados:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id:
+                          type: string
+                        nombre:
+                          type: string
+                  errores:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        producto_id:
+                          type: string
+                        nombre:
+                          type: string
+                        motivo:
+                          type: string
+                  mensaje:
+                    type: string
+        '400':
+          description: Solicitud inválida
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: Error del servidor
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /api/admin/health:
+    get:
+      tags:
+        - Admin
+      summary: Verificar estado del sistema
+      description: |
+        Endpoint de diagnóstico para verificar la configuración del sistema y
+        variables de entorno críticas.
+      operationId: healthCheck
+      security:
+        - ApiKeyAuth: []
+      responses:
+        '200':
+          description: Estado del sistema
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                    enum: [ok, warning]
+                  message:
+                    type: string
+                  timestamp:
+                    type: string
+                    format: date-time
+                  environment:
+                    type: object
+                    properties:
+                      nodeEnv:
+                        type: string
+                      variables:
+                        type: object
+                  middleware:
+                    type: object
+                    properties:
+                      active:
+                        type: boolean
+                      message:
+                        type: string
+        '500':
+          description: Error del servidor
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /api/admin/test:
+    get:
+      tags:
+        - Admin
+      summary: Endpoint de prueba
+      description: |
+        Endpoint de prueba para verificar que el middleware de autenticación
+        funciona correctamente.
+      operationId: testAdmin
+      security:
+        - ApiKeyAuth: []
+      responses:
+        '200':
+          description: Ruta protegida accesible
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+                  timestamp:
+                    type: string
+                    format: date-time
+                  path:
+                    type: string
+        '500':
+          description: Error del servidor
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  # ========== ENDPOINTS PÚBLICOS ==========
+  /api/public/menu:
+    get:
+      tags:
+        - Public
+      summary: Obtener menú del restaurante
+      description: |
+        Obtiene el menú completo de un restaurante con categorías e items disponibles.
+        Solo muestra items disponibles y con stock suficiente.
+      operationId: obtenerMenu
+      parameters:
+        - name: restaurant_id
+          in: query
+          required: true
+          description: ID del restaurante
+          schema:
+            type: string
+        - name: table_id
+          in: query
+          required: false
+          description: ID de la mesa para contexto adicional
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Menú completo
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  restaurant:
+                    type: object
+                    properties:
+                      id:
+                        type: string
+                      name:
+                        type: string
+                      slug:
+                        type: string
+                  categories:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id:
+                          type: string
+                        name:
+                          type: string
+                        description:
+                          type: string
+                        position:
+                          type: integer
+                        items:
+                          type: array
+                          items:
+                            type: object
+                            properties:
+                              id:
+                                type: string
+                              name:
+                                type: string
+                              description:
+                                type: string
+                              price_clp:
+                                type: number
+                              stock:
+                                type: integer
+                                nullable: true
+                  total_items:
+                    type: integer
+                  table_id:
+                    type: string
+                    nullable: true
+        '400':
+          description: Parámetros inválidos
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Restaurante no encontrado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: Error del servidor
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /api/public/mesas/validar-token:
+    post:
+      tags:
+        - Public
+      summary: Validar token de mesa
+      description: |
+        Valida un token de mesa para verificar acceso. Retorna información de la
+        mesa si el token es válido y la mesa está activa.
+      operationId: validarTokenMesa
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - token
+              properties:
+                token:
+                  type: string
+                  description: Token de validación de la mesa
+      responses:
+        '200':
+          description: Token válido
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ok:
+                    type: boolean
+                  valido:
+                    type: boolean
+                  acceso_permitido:
+                    type: boolean
+                  mesa:
+                    type: object
+                    properties:
+                      id:
+                        type: integer
+                      name:
+                        type: string
+                      restaurant_id:
+                        type: string
+                  restaurant:
+                    type: object
+                    nullable: true
+                    properties:
+                      id:
+                        type: string
+                      name:
+                        type: string
+                      slug:
+                        type: string
+                  token_id:
+                    type: string
+                    nullable: true
+        '400':
+          description: Token no proporcionado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Token inválido o expirado
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ok:
+                    type: boolean
+                  valido:
+                    type: boolean
+                  acceso_permitido:
+                    type: boolean
+                  error:
+                    type: string
+        '403':
+          description: Mesa bloqueada o inactiva
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ok:
+                    type: boolean
+                  valido:
+                    type: boolean
+                  acceso_permitido:
+                    type: boolean
+                  error:
+                    type: string
+        '500':
+          description: Error del servidor
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /api/public/pedidos:
+    post:
+      tags:
+        - Public
+      summary: Crear un pedido
+      description: |
+        Crea un nuevo pedido desde el cliente. Valida token de mesa, stock disponible
+        y decrementa el stock automáticamente.
+      operationId: crearPedidoPublico
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - mesaId
+                - restaurantId
+                - items
+              properties:
+                mesaId:
+                  type: integer
+                restaurantId:
+                  type: string
+                items:
+                  type: array
+                  items:
+                    type: object
+                    required:
+                      - producto_id
+                      - quantity
+                    properties:
+                      producto_id:
+                        type: string
+                        description: ID del producto (también acepta menu_item_id)
+                      menu_item_id:
+                        type: string
+                        description: ID alternativo del producto
+                      quantity:
+                        type: integer
+                        minimum: 1
+                      unit_price_clp:
+                        type: number
+                        description: Precio unitario (opcional, usa precio del producto si no se proporciona)
+                      notes:
+                        type: string
+                        description: Notas adicionales para el item
+                token:
+                  type: string
+                  description: Token de validación de mesa (opcional pero recomendado)
+      responses:
+        '200':
+          description: Pedido creado exitosamente
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ok:
+                    type: boolean
+                  pedidoId:
+                    type: string
+                  message:
+                    type: string
+                  total_clp:
+                    type: number
+        '400':
+          description: Datos inválidos
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Token inválido
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Mesa bloqueada o sin permisos
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Mesa o productos no encontrados
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: Stock insuficiente
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ok:
+                    type: boolean
+                  message:
+                    type: string
+                  detalle:
+                    type: array
+                    items:
+                      type: object
+        '500':
+          description: Error del servidor
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /api/public/pedidos/{pedidoId}/estado:
+    get:
+      tags:
+        - Public
+      summary: Obtener estado de un pedido
+      description: |
+        Obtiene el estado actual de un pedido con información detallada de items
+        y totales.
+      operationId: obtenerEstadoPedido
+      parameters:
+        - name: pedidoId
+          in: path
+          required: true
+          description: ID del pedido
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Estado del pedido
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  pedido:
+                    type: object
+                    properties:
+                      id:
+                        type: string
+                      status:
+                        type: string
+                      status_label:
+                        type: string
+                      subtotal_clp:
+                        type: number
+                      discount_clp:
+                        type: number
+                      total_clp:
+                        type: number
+                      created_at:
+                        type: string
+                        format: date-time
+                      updated_at:
+                        type: string
+                        format: date-time
+                  mesa:
+                    type: object
+                    nullable: true
+                    properties:
+                      id:
+                        type: integer
+                      name:
+                        type: string
+                  restaurant:
+                    type: object
+                    nullable: true
+                    properties:
+                      id:
+                        type: string
+                      name:
+                        type: string
+                      slug:
+                        type: string
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id:
+                          type: string
+                        producto_id:
+                          type: string
+                        producto_nombre:
+                          type: string
+                        quantity:
+                          type: integer
+                        unit_price_clp:
+                          type: number
+                        total_price_clp:
+                          type: number
+                        notes:
+                          type: string
+                          nullable: true
+                  total_items:
+                    type: integer
+        '404':
+          description: Pedido no encontrado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: Error del servidor
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /api/public/reservas/crear:
+    post:
+      tags:
+        - Public
+      summary: Crear una reserva
+      description: |
+        Crea una reserva para una mesa. Puede ser con o sin pago. Si se proporciona
+        monto_reserva, se requiere integración con Flow para el pago.
+      operationId: crearReservaPublica
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - mesa_id
+                - nombre_cliente
+                - hora_llegada
+              properties:
+                mesa_id:
+                  type: integer
+                nombre_cliente:
+                  type: string
+                hora_llegada:
+                  type: string
+                  format: date-time
+                  description: Fecha y hora de llegada en formato ISO 8601
+                monto_reserva:
+                  type: number
+                  description: Monto de la reserva (opcional, para reservas pagadas)
+      responses:
+        '200':
+          description: Reserva creada exitosamente
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ok:
+                    type: boolean
+                  reserva_id:
+                    type: integer
+                  mesa_id:
+                    type: integer
+                  nombre_cliente:
+                    type: string
+                  hora_llegada:
+                    type: string
+                    format: date-time
+                  reserva_expira:
+                    type: string
+                    format: date-time
+                  monto_reserva:
+                    type: number
+                    nullable: true
+                  requiere_pago:
+                    type: boolean
+        '400':
+          description: Datos inválidos
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Mesa no encontrada
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: Mesa ya tiene reserva activa
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: Error del servidor
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  # ========== ENDPOINTS INTERNOS ==========
+  /api/pedidos:
+    post:
+      tags:
+        - Pedidos
+      summary: Crear pedido (interno)
+      description: |
+        Crea un pedido con validación de token, detección de fraude y gestión
+        de stock mejorada. Versión interna con más validaciones de seguridad.
+      operationId: crearPedidoInterno
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - mesaId
+                - restaurantId
+                - items
+              properties:
+                mesaId:
+                  type: integer
+                restaurantId:
+                  type: string
+                items:
+                  type: array
+                  items:
+                    type: object
+                    required:
+                      - producto_id
+                      - quantity
+                    properties:
+                      producto_id:
+                        type: string
+                      quantity:
+                        type: integer
+                        minimum: 1
+                      unit_price_clp:
+                        type: number
+                      notes:
+                        type: string
+                token:
+                  type: string
+      responses:
+        '200':
+          description: Pedido creado exitosamente
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ok:
+                    type: boolean
+                  pedidoId:
+                    type: string
+                  message:
+                    type: string
+        '400':
+          description: Datos inválidos
+        '401':
+          description: Token inválido
+        '403':
+          description: Mesa bloqueada o riesgo detectado
+        '404':
+          description: Mesa no encontrada
+        '409':
+          description: Stock insuficiente
+        '500':
+          description: Error del servidor
+
+  /api/pedidos/marcar_listo:
+    post:
+      tags:
+        - Pedidos
+      summary: Marcar pedido como listo
+      description: |
+        Marca un pedido como listo en cocina y envía notificación en tiempo real.
+      operationId: marcarPedidoListo
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - pedido_id
+              properties:
+                pedido_id:
+                  type: string
+      responses:
+        '200':
+          description: Pedido marcado como listo
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ok:
+                    type: boolean
+                  message:
+                    type: string
+                  pedido_id:
+                    type: string
+        '400':
+          description: Datos inválidos
+        '404':
+          description: Pedido no encontrado
+        '500':
+          description: Error del servidor
+
+  /api/mesas/validar_token:
+    post:
+      tags:
+        - Mesas
+      summary: Validar token de mesa (interno)
+      description: |
+        Valida un token de mesa con detección de multi-scan y registro de eventos
+        de seguridad.
+      operationId: validarTokenMesaInterno
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - token
+              properties:
+                token:
+                  type: string
+      responses:
+        '200':
+          description: Token válido
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ok:
+                    type: boolean
+                  valido:
+                    type: boolean
+                  acceso_permitido:
+                    type: boolean
+                  mesa:
+                    type: object
+                  token_id:
+                    type: string
+                  alertas:
+                    type: object
+                    properties:
+                      multi_scan:
+                        type: boolean
+                      cantidad_ips:
+                        type: integer
+                      conexiones_activas:
+                        type: integer
+        '400':
+          description: Token requerido
+        '401':
+          description: Token inválido
+        '403':
+          description: Mesa bloqueada
+        '500':
+          description: Error del servidor
+
+  /api/mesas/refrescar_qr:
+    post:
+      tags:
+        - Mesas
+      summary: Refrescar QR de una mesa
+      description: |
+        Genera un nuevo token QR para una mesa, desactivando el anterior.
+        Requiere autenticación de admin o mesero.
+      operationId: refrescarQR
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - mesaId
+              properties:
+                mesaId:
+                  type: integer
+      responses:
+        '200':
+          description: QR refrescado exitosamente
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ok:
+                    type: boolean
+                  token:
+                    type: string
+                  qr_url:
+                    type: string
+                  qr_data:
+                    type: string
+                  mesa:
+                    type: object
+                  mensaje:
+                    type: string
+        '400':
+          description: Datos inválidos
+        '401':
+          description: No autorizado
+        '404':
+          description: Mesa no encontrada
+        '500':
+          description: Error del servidor
+
+  /api/mesas/liberar_auto:
+    post:
+      tags:
+        - Mesas
+      summary: Liberar mesa automáticamente
+      description: |
+        Libera una mesa automáticamente cuando un pedido está completamente pagado
+        o se detecta que la mesa está libre.
+      operationId: liberarMesaAuto
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - mesa_id
+              properties:
+                mesa_id:
+                  type: integer
+      responses:
+        '200':
+          description: Mesa liberada
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ok:
+                    type: boolean
+                  message:
+                    type: string
+                  mesa_id:
+                    type: integer
+        '400':
+          description: Datos inválidos
+        '404':
+          description: Mesa no encontrada
+        '500':
+          description: Error del servidor
+
+  /api/pagos/crear:
+    post:
+      tags:
+        - Pagos
+      summary: Crear orden de pago en Flow
+      description: |
+        Crea una orden de pago completa en Flow.cl para un pedido.
+      operationId: crearPago
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - pedido_id
+              properties:
+                pedido_id:
+                  type: integer
+      responses:
+        '200':
+          description: Orden de pago creada
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  url:
+                    type: string
+                    description: URL de Flow para realizar el pago
+                  flow_order_id:
+                    type: string
+                  pedido_id:
+                    type: integer
+        '400':
+          description: Datos inválidos o pedido ya pagado
+        '404':
+          description: Pedido no encontrado
+        '500':
+          description: Error del servidor
+
+  /api/pagos/parcial/crear:
+    post:
+      tags:
+        - Pagos
+      summary: Crear orden de pago parcial
+      description: |
+        Crea una orden de pago parcial en Flow.cl. Permite dividir el pago de un
+        pedido entre múltiples personas.
+      operationId: crearPagoParcial
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - pedido_id
+                - monto
+              properties:
+                pedido_id:
+                  type: integer
+                monto:
+                  type: number
+                  description: Monto a pagar (o usar tipo_monto y porcentaje)
+                propina:
+                  type: number
+                  default: 0
+                persona:
+                  type: string
+                  nullable: true
+                tipo_monto:
+                  type: string
+                  enum: [exacto, porcentaje]
+                porcentaje:
+                  type: number
+                  description: Porcentaje del total (si tipo_monto es porcentaje)
+      responses:
+        '200':
+          description: Orden de pago parcial creada
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  url:
+                    type: string
+                  flow_order_id:
+                    type: string
+                  pedido_id:
+                    type: integer
+                  monto:
+                    type: number
+                  propina:
+                    type: number
+                  total:
+                    type: number
+        '400':
+          description: Datos inválidos o pedido ya pagado
+        '404':
+          description: Pedido no encontrado
+        '500':
+          description: Error del servidor
+
+  /api/pagos/confirmacion:
+    post:
+      tags:
+        - Pagos
+      summary: Webhook de confirmación de pago
+      description: |
+        Webhook llamado por Flow.cl cuando un pago cambia de estado.
+        La seguridad se garantiza mediante verificación de firma.
+      operationId: confirmarPago
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                token:
+                  type: string
+                status:
+                  type: integer
+                  description: |
+                    1=pendiente, 2=pagado, 3=rechazado, 4=anulado
+                flowOrder:
+                  type: string
+                commerceOrder:
+                  type: string
+      responses:
+        '200':
+          description: Webhook procesado
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ok:
+                    type: boolean
+        '400':
+          description: Datos inválidos
+        '401':
+          description: Firma inválida
+        '500':
+          description: Error del servidor
+
+  /api/pagos/registrar_pos:
+    post:
+      tags:
+        - Pagos
+      summary: Registrar pago POS físico
+      description: |
+        Registra un pago realizado con POS físico. Solo puede ser usado por
+        roles: mesero, admin, owner, manager.
+      operationId: registrarPagoPOS
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - mesaId
+                - pedidoId
+                - monto
+              properties:
+                mesaId:
+                  type: integer
+                pedidoId:
+                  type: integer
+                monto:
+                  type: number
+                  minimum: 0
+                voucherData:
+                  type: object
+                  nullable: true
+      responses:
+        '200':
+          description: Pago POS registrado
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ok:
+                    type: boolean
+                  pago_id:
+                    type: string
+                  message:
+                    type: string
+        '400':
+          description: Datos inválidos
+        '401':
+          description: No autorizado
+        '403':
+          description: Sin permisos
+        '404':
+          description: Pedido no encontrado
+        '500':
+          description: Error del servidor
+
+  /api/reservas/crear:
+    post:
+      tags:
+        - Reservas
+      summary: Crear reserva pagada
+      description: |
+        Crea una reserva con pago en Flow.cl. Requiere monto_reserva.
+      operationId: crearReservaPagada
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - mesa_id
+                - nombre_cliente
+                - hora_llegada
+                - monto_reserva
+              properties:
+                mesa_id:
+                  type: integer
+                nombre_cliente:
+                  type: string
+                hora_llegada:
+                  type: string
+                  format: date-time
+                monto_reserva:
+                  type: number
+                  minimum: 0
+      responses:
+        '200':
+          description: Reserva creada y URL de pago generada
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  url:
+                    type: string
+                  flow_order_id:
+                    type: string
+                  mesa_id:
+                    type: integer
+                  reserva_expira:
+                    type: string
+                    format: date-time
+        '400':
+          description: Datos inválidos
+        '404':
+          description: Mesa no encontrada
+        '409':
+          description: Mesa ya tiene reserva activa
+        '500':
+          description: Error del servidor
+
+  /api/reservas/confirmar:
+    post:
+      tags:
+        - Reservas
+      summary: Webhook de confirmación de reserva
+      description: |
+        Webhook llamado por Flow.cl cuando el pago de una reserva cambia de estado.
+      operationId: confirmarReserva
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                token:
+                  type: string
+                status:
+                  type: integer
+                flowOrder:
+                  type: string
+                commerceOrder:
+                  type: string
+      responses:
+        '200':
+          description: Webhook procesado
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ok:
+                    type: boolean
+        '400':
+          description: Datos inválidos
+        '401':
+          description: Firma inválida
+        '500':
+          description: Error del servidor
+
+  /api/conciliacion/generar:
+    post:
+      tags:
+        - Conciliación
+      summary: Generar conciliación diaria
+      description: |
+        Genera una conciliación diaria para un restaurante.
+      operationId: generarConciliacion
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - restaurant_id
+              properties:
+                restaurant_id:
+                  type: string
+                fecha:
+                  type: string
+                  format: date
+                  description: Fecha en formato YYYY-MM-DD (opcional, usa hoy si no se proporciona)
+      responses:
+        '200':
+          description: Conciliación generada
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ok:
+                    type: boolean
+                  conciliacion:
+                    type: object
+        '400':
+          description: Datos inválidos
+        '500':
+          description: Error del servidor
+    get:
+      tags:
+        - Conciliación
+      summary: Obtener conciliación diaria
+      description: |
+        Obtiene la conciliación diaria de un restaurante para una fecha específica
+        o la más reciente.
+      operationId: obtenerConciliacion
+      parameters:
+        - name: restaurant_id
+          in: query
+          required: true
+          schema:
+            type: string
+        - name: fecha
+          in: query
+          required: false
+          schema:
+            type: string
+            format: date
+      responses:
+        '200':
+          description: Conciliación obtenida
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ok:
+                    type: boolean
+                  conciliacion:
+                    type: object
+                    nullable: true
+        '400':
+          description: Datos inválidos
+        '500':
+          description: Error del servidor
+
+components:
+  securitySchemes:
+    ApiKeyAuth:
+      type: apiKey
+      in: header
+      name: x-api-key
+      description: |
+        API key de administración. Debe configurarse en ADMIN_API_KEY.
+        Requerida para todos los endpoints bajo /api/admin/*
+    BearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: |
+        Token de autenticación JWT. Requerido para algunos endpoints internos
+        que requieren autenticación de usuario.
+
+  schemas:
+    Error:
+      type: object
+      properties:
+        error:
+          type: string
+        message:
+          type: string
+        details:
+          type: string
+          description: Solo disponible en desarrollo

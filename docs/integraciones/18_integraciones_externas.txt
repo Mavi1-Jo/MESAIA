@@ -1,0 +1,381 @@
+=== MÓDULO 18 — 18_integraciones_externas ===
+
+
+
+===== SECCIÓN 232 — 🟦 4. Integración con el frontend (por ahora mínima, pero lista) =====
+
+
+🟦 4. Integración con el frontend (por ahora mínima, pero lista)
+
+Tu componente ChatBoxClient hoy solo usa:
+
+const aiJson = await aiRes.json();
+const aiText: string = aiJson.answer || "No pude generar...";
+
+Y ignora el resto.
+
+Esa parte sigue funcionando igual, porque añadir actions en la respuesta no rompe nada.
+
+4.1. Qué vamos a hacer más adelante
+
+En próximos días, haremos algo así en ChatBoxClient:
+
+Leer aiJson.actions.
+Guardarlas en un estado pendingActions.
+
+Mostrar debajo del mensaje algo tipo:
+
+> “MESA IA sugiere agregar:
+
+2× Lomo vetado a la parrilla (Poco hecho) [Botón: Agregar al pedido]”
+
+Y cuando el cliente toque “Agregar al pedido”, haremos:
+
+1. POST /api/orders/draft con session_id → obtenemos order_id.
+2. Para cada acción (menu_item_id no nulo): POST /api/orders/add-item.
+3. Forzar un refresco de OrderSummaryClient (carrito).
+
+👉 Eso NO lo implementamos hoy para no mezclar demasiadas capas de golpe.
+Hoy dejaste el canal IA → acciones bien diseñado.
+
+
+===== SECCIÓN 272 — 🟦 7. Integración con Delivery Inteligente =====
+
+
+🟦 7. Integración con Delivery Inteligente
+
+El módulo de delivery usa el mismo stock.
+
+✔ Al pedir desde fuera:
+
+muestra solo platos disponibles
+IA evita recomendar platos agotados
+si queda solo 1, indica “última unidad disponible”
+
+✔ Si se vende la última porción:
+
+se oculta automáticamente del delivery
+actualiza en tiempo real la app QR
+evita vender algo que no existe
+
+
+===== SECCIÓN 519 — 🟧 7. Integración con IA (Plan IA+) =====
+
+
+🟧 7. Integración con IA (Plan IA+)
+
+La IA podrá:
+
+sugerir horarios libres,
+
+sugerir límite de reservas según historial,
+
+predecir horas punta,
+
+advertir sobre sobrecupos,
+
+recomendar mover horarios según demanda.
+
+
+Ejemplo de prompt del sistema:
+
+Eres el asistente IA para el restaurante {restaurant}.
+Revisa todas las reservas y predice horas con más probabilidad de congestión.
+Recomienda horarios alternativos para mejorar la rotación.
+
+Reportes automáticos:
+
+“Falta personal los sábados entre 20:00 y 21:00.”
+
+“Sube el límite de reservas el miércoles para aumentar ventas.”
+
+“Reduce reservas a las 22:00: baja rotación y baja propina.”
+
+
+
+
+
+===== SECCIÓN 555 — 🟥 6. Integración con cliente (tiempo real) =====
+
+
+🟥 6. Integración con cliente (tiempo real)
+
+Cada vez que la cocina cambia el estado:
+
+El cliente ve:
+
+“Tu pedido está siendo preparado”
+
+“Tu pedido está listo”
+
+“Tu pedido está retrasado”
+
+
+
+Esto genera una experiencia moderna y reduce ansiedad de clientes.
+
+Suscripción en el cliente:
+
+const channel = supabase
+  .channel("order-client-"+orderId)
+  .on(
+    "postgres_changes", 
+    { event: "UPDATE", table: "orders", filter: `id=eq.${orderId}` },
+    (payload) => setOrder(payload.new)
+  )
+  .subscribe();
+
+
+
+
+===== SECCIÓN 557 — 🟧 8. Integración del ETA al cliente =====
+
+
+🟧 8. Integración del ETA al cliente
+
+El cliente verá:
+
+Tiempo estimado: 14 minutos
+
+Y si algo cambia en cocina:
+
+Nuevo tiempo estimado: 18 minutos
+
+
+
+
+===== SECCIÓN 573 — 🟧 10. Integración de Audio para Meseros (del día 36) =====
+
+
+🟧 10. Integración de Audio para Meseros (del día 36)
+
+Ejemplos:
+
+> “Mesa IA, marca como entregado el pedido de la mesa 8.”
+
+
+
+> “¿Qué mesas necesitan ayuda?”
+
+
+
+> “¿Qué mesas están esperando platos?”
+
+
+
+> “¿Cuántos pedidos lleva cocina?”
+
+
+
+> “¿Cuál mesa podría estar lista para liberarse?”
+
+
+
+Esto es revolucionario y ahorra tiempo real.
+
+
+
+
+===== SECCIÓN 749 — 🟥 9. Integración con cocina para tiempos reales =====
+
+
+🟥 9. Integración con cocina para tiempos reales
+
+La IA debe saber:
+
+cuántos pedidos hay
+
+qué platos tardan más
+
+qué estación está saturada
+
+prioridad de salida
+
+diferencia entre entradas y fondos
+
+
+Así puede calcular:
+
+> “Tu pedido estará listo en 17–22 minutos”.
+
+
+
+Y lo actualiza automáticamente.
+
+
+
+
+===== SECCIÓN 912 — 🟥 6. INTEGRACIÓN EN EL PANEL (Vercel + Supabase) =====
+
+
+🟥 6. INTEGRACIÓN EN EL PANEL (Vercel + Supabase)
+
+En tu panel agregarás:
+
+Nuevo apartado: “IA Predictiva”
+
+1. Ventas
+
+Hoy
+
+Semana
+
+Mes
+
+Gráfico tendencia
+
+Confianza IA
+
+
+2. Platos
+
+Top por franja
+
+Platos que podrían agotarse
+
+Sugerencias IA
+
+
+3. Tiempos
+
+Tiempo actual
+
+Tiempo proyectado
+
+Saturación
+
+
+4. Personal
+
+Recomendación
+
+Riesgos
+
+Alertas
+
+
+
+
+
+===== SECCIÓN 955 — 🔟 Integración backend y API =====
+
+
+🔟 Integración backend y API
+
+Endpoints nuevos:
+
+/api/coupons/apply
+
+Valida y aplica cupón.
+
+/api/coupons/list
+
+Lista cupones aplicables al cliente.
+
+/api/campaigns/create
+
+Crea campaña automática o manual.
+
+/api/campaigns/results
+
+Devuelve métricas IA-analizadas.
+
+
+
+
+===== SECCIÓN 999 — 🟧 10. INTEGRACIÓN CON LA IA DURANTE EL ONBOARDING =====
+
+
+🟧 10. INTEGRACIÓN CON LA IA DURANTE EL ONBOARDING
+
+La IA debe asistir al dueño en tiempo real:
+
+Ejemplos:
+
+> “Veo que tienes 12 mesas. ¿Activamos los QR ahora?”
+
+
+
+> “¿Quieres que cargue un menú base de sushi?”
+
+
+
+> “Puedo sugerir precios promedio del sector.”
+
+
+
+> “Si quieres, adapto la carta a tu estilo.”
+
+
+
+Esto genera experiencia wow.
+
+
+
+
+===== SECCIÓN 1068 — 🟥 12. INTEGRACIÓN DEL MÓDULO EN LA INTERFAZ =====
+
+
+🟥 12. INTEGRACIÓN DEL MÓDULO EN LA INTERFAZ
+
+En la pantalla del cliente:
+
+sugerencias arriba
+
+cross-selling dentro del carrito
+
+upselling en confirmación
+
+promociones en banner
+
+recomendaciones en voz
+
+
+En el panel del restaurante:
+
+métricas de conversión
+
+ticket promedio
+
+aceptación de upselling
+
+recomendaciones que funcionan
+
+productos con mayor conversión
+
+
+
+
+
+===== SECCIÓN 1195 — 🟧 FASE 4 — INTEGRACIÓN IA (Día 21–27) =====
+
+
+🟧 FASE 4 — INTEGRACIÓN IA (Día 21–27)
+
+Objetivo: IA conversacional + IA de menú
+
+✔ IA para cliente
+
+[ ] Chat IA con GPT-5
+
+[ ] Procesar preguntas sobre el menú
+
+[ ] IA explica platos
+
+[ ] IA recomienda
+
+[ ] IA entiende voz (Whisper)
+
+[ ] IA responde en voz (opcional ElevenLabs)
+
+
+✔ Conexión backend
+
+[ ] Guardar conversaciones
+
+[ ] Permisos por restaurante
+
+[ ] IA con prompt dinámico por restaurante
+
+
+

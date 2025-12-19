@@ -1,0 +1,418 @@
+=== MÓDULO 21 — 21_seguridad ===
+
+
+
+===== SECCIÓN 56 — 🟥 7. Capa de Seguridad =====
+
+
+🟥 7. Capa de Seguridad
+
+QR antifraude
+HMAC + secretKey
+RLS estrictos
+Rate limiting
+Detección device-fingerprint
+Doble validación para pagos
+Validación de stock
+Pre-check de pedidos falsos
+Autenticación por rol
+Auditoría completa por día
+
+
+===== SECCIÓN 79 — 🟧 7. Configurar seguridad informática (gratis) =====
+
+
+🟧 7. Configurar seguridad informática (gratis)
+
+Esto es IMPORTANTE para proteger tu SaaS y tu PC.
+
+✔ Instala Bitdefender Free
+✔ Instala Malwarebytes Free
+✔ Configura DNS Cloudflare 1.1.1.1
+
+En Windows → Configuración de red
+
+DNS manual:
+
+1.1.1.1
+
+1.0.0.1
+
+✔ Instala Bitwarden (gratis)
+
+Guarda claves de:
+
+Supabase
+
+Vercel
+OpenAI
+Flow
+GitHub
+etc.
+
+✔ Activa 2FA en todas las cuentas
+
+
+===== SECCIÓN 164 — 🛡️ DÍA 9.1 — QR INTELIGENTES Y ANTI-FRAUDE (SEGURIDAD TOTAL DEL ACCESO DEL CLIENTE) =====
+
+
+🛡️ DÍA 9.1 — QR INTELIGENTES Y ANTI-FRAUDE (SEGURIDAD TOTAL DEL ACCESO DEL CLIENTE)
+
+🎯 Objetivo del día
+
+Dejar listo TODO lo relacionado con los QR de Mesa IA:
+
+1. Cómo se generan.
+2. Cómo se guardan en la base de datos.
+3. Cómo se validan para evitar QR falsos.
+4. Cómo sabe el sistema si el QR pertenece realmente a ese restaurante y mesa.
+5. Cómo mostrarle seguridad al cliente cuando escanea.
+6. Cómo detectar usos sospechosos (fraude, bots, copias).
+
+Al terminar este día:
+
+✔ Cualquier QR que no sea oficial → no funciona.
+✔ Los clientes verán claramente que están en un sitio legítimo.
+✔ Los restaurantes tendrán confianza total en el sistema.
+
+
+===== SECCIÓN 284 — 🟥 6. Seguridad y buenas prácticas (simplificadas, pero útiles) =====
+
+
+🟥 6. Seguridad y buenas prácticas (simplificadas, pero útiles)
+
+Lo que ya dejaste “bien encaminado”:
+
+1. Secret del webhook
+
+Aunque simple, bloquea el 99% de llamadas basura.
+Flow real tendrá también su mecanismo de firma (hash/token) que deberías validar.
+
+2. No confías en el front
+
+El cambio de status y payment_status ocurre SOLO en el backend,
+SOLO cuando llega un webhook con el secreto correcto.
+
+3. Trazabilidad
+
+payment_external_id te permite mapear “transacción Flow” → pedido.
+Puedes cruzar montos (amount_clp) con total_clp para validación extra (en una versión real).
+
+
+===== SECCIÓN 460 — 🟦 6. Seguridad robusta desde hoy =====
+
+
+🟦 6. Seguridad robusta desde hoy
+
+Todas las páginas privadas deben incluir:
+
+const ctx = await getRestaurantContext(params.slug);
+
+if (!ctx) return AccessDenied();
+
+Y luego:
+
+if (ctx.role !== "owner" && ctx.role !== "manager") {
+  return NoPermission();
+}
+
+En cocina:
+
+if (!["owner", "manager", "staff"].includes(ctx.role)) {
+  return NoPermission();
+}
+
+En el menú del cliente (QR):
+
+no hay login,
+
+pero todo pasa por servidor con slug,
+
+y se valida que solo lea datos públicos.
+
+
+
+
+
+===== SECCIÓN 491 — 🟧 8. Sección de “Confianza y Seguridad” =====
+
+
+🟧 8. Sección de “Confianza y Seguridad”
+
+Texto:
+
+✔ Datos almacenados en servidores seguros (Supabase – Postgres).
+✔ Pagos procesados por Flow (Chile), respaldado por Transbank.
+✔ Sistema anti-fraude y anti-pedidos falsos.
+✔ Control total por parte del dueño del restaurante.
+
+
+
+
+===== SECCIÓN 635 — 🟥 1. Seguridad en Supabase (RLS – Row Level Security) =====
+
+
+🟥 1. Seguridad en Supabase (RLS – Row Level Security)
+
+1.1. Regla principal:
+
+Un usuario solo puede ver/modificar datos de SU restaurante.
+
+Ejemplo para menu_items:
+
+CREATE POLICY "restaurant read"
+ON menu_items
+FOR SELECT
+USING (
+  restaurant_id IN (
+    SELECT restaurant_id 
+    FROM restaurant_users 
+    WHERE user_id = auth.uid()
+  )
+);
+
+
+CREATE POLICY "restaurant write"
+ON menu_items
+FOR INSERT, UPDATE, DELETE
+USING (
+  restaurant_id IN (
+    SELECT restaurant_id 
+    FROM restaurant_users 
+    WHERE user_id = auth.uid()
+  )
+);
+
+🟢 Esto evita que un restaurante modifique datos de otro.
+🟢 Es crítico para SaaS multi-tenant.
+
+
+
+
+===== SECCIÓN 644 — 🟦 10. Seguridad Legal (Chile) =====
+
+
+🟦 10. Seguridad Legal (Chile)
+
+Debes tener:
+
+1. Política de Privacidad
+
+
+2. Términos y Condiciones
+
+
+3. Política de Cookies
+
+
+
+Todo esto lo crea ChatGPT (yo te lo puedo escribir cuando quieras).
+
+Puntos críticos para Chile:
+
+Ley 19.628 sobre protección de datos.
+
+Consentimiento explícito para usar datos.
+
+No compartir datos con terceros.
+
+Opción de borrado de datos.
+
+Datos sensibles (reservas, ventas) encriptados.
+
+
+
+
+
+===== SECCIÓN 917 — 🚀 DÍA 55 — Seguridad Avanzada (Anti-fraude, Anti-QR falso, Anti-sabotaje, Protección de Datos y Control Absoluto) =====
+
+
+🚀 DÍA 55 — Seguridad Avanzada (Anti-fraude, Anti-QR falso, Anti-sabotaje, Protección de Datos y Control Absoluto)
+
+🎯 Objetivo del día
+
+Hoy crearás un sistema de seguridad completo, con:
+
+1. Protección contra QR falsificados.
+
+
+2. Detección de intentos de fraude en pedidos.
+
+
+3. Validación de identidad de mesa.
+
+
+4. Auditoría de acciones del personal.
+
+
+5. Permisos granulares 100% controlados.
+
+
+6. Seguridad en el backend Supabase.
+
+
+7. Protección de claves, tokens y credenciales.
+
+
+8. Escudo anti “pedidos fantasmas”.
+
+
+9. Protección de pagos.
+
+
+10. Detección de manipulación de menú o stock por empleados.
+
+
+11. Seguridad general del sistema.
+
+
+
+Vamos paso a paso.
+
+
+
+
+===== SECCIÓN 922 — 🔹 D) Aviso visual de seguridad =====
+
+
+🔹 D) Aviso visual de seguridad
+
+Cuando el cliente abre el sitio:
+
+> “Mesa IA utiliza un dominio seguro verificado por el restaurante.”
+
+
+
+Esto baja la desconfianza inmediatamente.
+
+
+
+
+===== SECCIÓN 954 — 9️⃣ Seguridad del módulo (muy importante) =====
+
+
+9️⃣ Seguridad del módulo (muy importante)
+
+Evita fraudes:
+
+límite por cliente
+
+límite por día
+
+mínimo a pagar
+
+validación de stock
+
+validación de platos disponibles
+
+detección de abuso con múltiples sesiones
+
+
+Implementación:
+
+1. Cada cupón tiene uso por cliente.
+
+
+2. IP + huella del navegador + número de pedidos previos.
+
+
+3. Validación final antes de pagar.
+
+
+
+
+
+
+===== SECCIÓN 1177 — 🟧 Módulo 11 — Anti-Fraude y Seguridad =====
+
+
+🟧 Módulo 11 — Anti-Fraude y Seguridad
+
+Incluye:
+
+FingerprintJS
+
+límite por IP
+
+bloqueo de bots
+
+validación de QR
+
+validación de pagos
+
+protección contra pedidos falsos
+
+
+
+
+
+===== SECCIÓN 1185 — 🟥 5. SEGURIDAD =====
+
+
+🟥 5. SEGURIDAD
+
+Mesa IA es muy seguro porque implementa:
+
+autorizaciones por restaurante
+
+API con tokens firmados
+
+RLS (Row-Level Security) en Supabase
+
+firewall de Webhooks Flow
+
+bloqueo por IP
+
+fingerprint residual
+
+detección de patrones fraudulentos
+
+auditoría interna
+
+logs encriptados
+
+
+
+
+
+===== SECCIÓN 1208 — ✔ 3. Seguridad del QR contra fraude físico =====
+
+
+✔ 3. Seguridad del QR contra fraude físico
+
+Tú preguntaste:
+
+> “¿Qué pasa si alguien pega un QR falso?”
+
+
+
+Respondí las estrategias, pero no está integrado al plan.
+
+Debe agregarse:
+
+validez del QR por dominio
+
+firma digital interna
+
+QR con timestamp
+
+alertas por uso sospechoso
+
+QR que muestre una pre-pantalla de validación
+
+
+Esto se debe incluir en el documento completo.
+
+
+
+
+===== SECCIÓN 1226 — 🟧 3. Seguridad QR anti-fraude =====
+
+
+🟧 3. Seguridad QR anti-fraude
+
+Día para integrar:
+👉 Día 9 (Generación y configuración de QR)
+porque ese día se construyó el sistema de QR base y es donde se debe reforzar la seguridad.
+
+

@@ -1,0 +1,113 @@
+=== MÓDULO 11 — 11_precheck_calidad ===
+
+
+
+===== SECCIÓN 444 — 3️⃣ Flujo: desde el carrito confirmado (Día 26) al pre-check (este día) =====
+
+
+3️⃣ Flujo: desde el carrito confirmado (Día 26) al pre-check (este día)
+
+Hasta el Día 26, cuando el cliente decía “sí, envíalo a cocina”, convertías el carrito en order.
+
+Ahora:
+
+1. Cliente confirma (voz o botón) →
+
+
+2. Backend crea el order con precheck_status = "pending" y status = "precheck_pending" (NO se manda aún a cocina).
+
+
+3. Se invoca una función de “pre-check de riesgo” antes de cualquier cosa.
+
+
+
+
+
+
+===== SECCIÓN 445 — 4️⃣ Pre-check automático de riesgo (reglas claras) =====
+
+
+4️⃣ Pre-check automático de riesgo (reglas claras)
+
+Define una función tipo:
+
+evaluarRiesgoPedido(order, mesa, session) -> resultado
+
+Que calcule:
+
+monto_total del pedido.
+
+mesa.area, mesa.risk_level, mesa.payment_policy.
+
+hora del día (ej: cerca de cierre).
+
+cantidad de pedidos abiertos sin pagar en esa mesa.
+
+si la sesión o fingerprint está marcada como sospechosa.
+
+
+Reglas sugeridas
+
+Puedes usar algo así:
+
+🔹 Regla 1 — Política de la mesa
+
+Si payment_policy = "prepaid" → siempre exige pago antes de cocina.
+
+
+🔹 Regla 2 — Ticket alto sin pagos previos
+
+Si payment_policy = "hybrid" y total > UMBRAL_ALTO (ej. $40.000–$60.000 CLP) → pedir pago antes.
+
+
+🔹 Regla 3 — Mesa con varios pedidos sin cerrar
+
+Si hay más de X pedidos unpaid en esa mesa → pedir pago o aprobación de staff.
+
+
+🔹 Regla 4 — Horario cerca del cierre
+
+Si son 15–30 min antes de cerrar y el ticket es grande → pedir pago anticipado.
+
+
+🔹 Regla 5 — Mesa o sesión sospechosa
+
+Si session.suspicious_flag = true → siempre prepagado.
+
+
+La función devuelve algo así:
+
+{
+  "fraud_score": 72,
+  "decision": "requires_prepayment" // "auto_approved" | "requires_staff_approval"
+}
+
+
+
+
+===== SECCIÓN 446 — 5️⃣ Decisión según pre-check =====
+
+
+5️⃣ Decisión según pre-check
+
+✅ Caso A: decision = "auto_approved"
+
+Se actualiza:
+
+orders.precheck_status = "auto_approved"
+
+orders.fraud_score = X
+
+orders.status = "pending_kitchen"
+
+
+Se envía el pedido al KDS tal como ya estaba definido.
+
+Cliente ve mensaje:
+
+
+> “Perfecto, envié tu pedido a cocina. Te avisaré cuando esté casi listo.”
+
+
+
+

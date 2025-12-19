@@ -1,0 +1,70 @@
+=== MÓDULO 07 — 07_auth_y_multitenant ===
+
+
+
+===== SECCIÓN 28 — 🟫 Módulo Auth + Multi-tenant =====
+
+
+🟫 Módulo Auth + Multi-tenant
+
+Validación de tenant (cadena/restaurante)
+Autorización por roles
+Seguridad RLS
+
+
+===== SECCIÓN 358 — 🟦 1. Confirmar que tu diseño YA es multi-tenant =====
+
+
+🟦 1. Confirmar que tu diseño YA es multi-tenant
+
+Lo bueno: casi todo ya lo veníamos construyendo “pensando SaaS” sin decirlo explícitamente.
+
+Revisa que tus tablas clave tengan restaurant_id:
+
+restaurants
+
+tables → restaurant_id
+
+menu_items → restaurant_id
+
+orders → restaurant_id
+
+order_items → order_id (que a su vez pertenece a un restaurant_id)
+
+cualquier otra tabla que sea específica del restaurante.
+
+
+👉 Si alguna tabla relevante NO tiene restaurant_id, agrégalo ahora (por ejemplo, si tuvieras una tabla waiters, shifts, etc.).
+
+1.1. Verificación rápida (mental / en Supabase)
+
+En todas las consultas que hicimos en días anteriores para admin, cocina, analytics, etc., veías:
+
+
+.eq("restaurant_id", restaurant.id)
+
+Eso ya filtra todo por restaurante.
+Conclusión: tu sistema ya está muy bien encaminado para multi-tenant.
+
+
+
+
+===== SECCIÓN 386 — 🟩 2. Instalar helpers de Supabase Auth para Next.js =====
+
+
+🟩 2. Instalar helpers de Supabase Auth para Next.js
+
+En tu proyecto:
+
+npm install @supabase/supabase-js @supabase/auth-helpers-nextjs
+
+Estos helpers facilitan:
+
+crear cliente para el navegador,
+
+leer el usuario en server components,
+
+trabajar bien con cookies.
+
+
+

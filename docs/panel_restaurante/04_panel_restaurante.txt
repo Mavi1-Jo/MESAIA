@@ -1,0 +1,113 @@
+=== MÓDULO 04 — 04_panel_restaurante ===
+
+
+
+===== SECCIÓN 10 — 2.2 Panel Restaurante (Admin + KDS + Gestión) =====
+
+
+2.2 Panel Restaurante (Admin + KDS + Gestión)
+
+También en Next.js, protegido con Auth de Supabase.
+
+Módulos:
+
+1. Dashboard del día
+
+ventas
+pedidos activos
+tiempos de cocina
+calidad (score)
+
+2. KDS (Kitchen Display System)
+
+lista de pedidos
+estados: nuevo → preparando → listo → entregado
+conexión Realtime (Supabase Realtime)
+
+3. Gestión de Menú
+
+CRUD de platos
+categorías
+precios / promociones locales
+stock básico
+
+4. Gestión de mesas
+
+mapa de mesas
+estado (ocupada/pendiente/pagada)
+
+5. Calidad y soporte (Días 50 y 57)
+
+panel de incidentes
+reclamos
+chat IA + humano
+tareas internas (llevar agua, servilletas, etc.)
+
+6. Marketing / Promos (Día 55)
+
+cupones
+campañas IA
+resultados de campañas
+
+7. Reportes
+
+histórico
+export a CSV/Excel
+
+
+===== SECCIÓN 24 — 🟦 1.2 PANEL RESTAURANTE =====
+
+
+🟦 1.2 PANEL RESTAURANTE
+
+Tecnología: Next.js + Supabase Auth + RLS
+
+Módulos:
+
+Dashboard del día
+KDS (Kitchen Display System)
+Gestión de mesas
+Gestión de menú
+Gestión de stock por porciones
+Panel de soporte
+Panel de calidad
+Panel de campañas y marketing IA
+Cierre de caja mixto (Flow + manual)
+
+Mejoras integradas:
+
+Panel de calidad con IA
+Panel de reclamos con IA
+Panel de campañas IA
+Validación de stock por plato (porciones/ingredientes)
+Multisucursal (cuando aplica al restaurante)
+Alertas en tiempo real
+
+
+===== SECCIÓN 63 — 🟦 FASE 5 — KDS + Panel Restaurante (Días 35–44) =====
+
+
+🟦 FASE 5 — KDS + Panel Restaurante (Días 35–44)
+
+✔ KDS (Kitchen Display System)
+
+[ ] Lista en tiempo real
+[ ] Cambiar estados (nuevo → preparando → listo → entregado)
+[ ] Sonidos y alertas
+[ ] Modo múltiples estaciones (bar, postres, etc.)
+
+✔ Panel Restaurante
+
+[ ] Dashboard del día
+[ ] Gestión de mesas
+[ ] Gestión de menú
+[ ] Gestión de personal
+[ ] Ajustes locales
+
+✔ Módulo Multisucursal (Mejora día 44)
+
+[ ] Panel Corporativo
+[ ] Sucursales con ranking
+[ ] Menú corporativo
+[ ] Precios por zona
+[ ] Métricas globales

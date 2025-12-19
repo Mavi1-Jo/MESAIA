@@ -1,0 +1,443 @@
+=== MÓDULO 15 — 15_soporte_ia ===
+
+
+
+===== SECCIÓN 18 — 7.2 Flujo 2 — Reclamo y soporte híbrido =====
+
+
+7.2 Flujo 2 — Reclamo y soporte híbrido
+
+1. Cliente: “Mi plato llegó frío.”
+2. IA Soporte:
+clasifica como “reclamo”, urgencia alta
+abre customer_support_session
+
+
+3. IA:
+pide disculpas
+activa alerta al encargado en panel + WhatsApp
+
+4. Encargado:
+responde desde panel o va a la mesa
+marca solución (reemplazar plato, cupón, etc.)
+
+5. IA:
+cierra sesión con mensaje amable
+
+6. Datos:
+se registra el problema
+el plato suma “quejas” en calidad
+
+
+===== SECCIÓN 38 — 🟫 Módulo Soporte IA + Humano =====
+
+
+🟫 Módulo Soporte IA + Humano
+
+Mejoras día 57:
+
+Clasifica urgencia
+IA responde
+IA escala si necesario
+Panel humano + WhatsApp
+Registra satisfacción
+
+
+===== SECCIÓN 47 — 🟫 3.7 Soporte =====
+
+
+🟫 3.7 Soporte
+
+customer_support_sessions
+support_messages
+
+
+===== SECCIÓN 52 — 4.4 IA Soporte =====
+
+
+4.4 IA Soporte
+
+Clasifica urgencia
+Responde reclamos
+Escala a humano si necesario
+
+
+===== SECCIÓN 719 — Automatización 5 — Sistema de soporte automático =====
+
+
+Automatización 5 — Sistema de soporte automático
+
+Cuando un cliente diga “soporte”:
+
+bot abre ticket
+
+te llega WhatsApp
+
+cliente recibe mensaje automático
+
+
+
+
+
+===== SECCIÓN 826 — 🚀 DÍA 51 — Sistema de SOPORTE Profesional: IA + Bots + Macros + Automatización + Gestión de Tickets =====
+
+
+🚀 DÍA 51 — Sistema de SOPORTE Profesional: IA + Bots + Macros + Automatización + Gestión de Tickets
+
+🎯 Objetivo del día
+
+Hoy vas a construir:
+
+1. El Bot de Soporte principal (WhatsApp + Web).
+
+
+2. El sistema de tickets (automático y ordenado).
+
+
+3. Macros de respuesta instantánea (para 80% de preguntas).
+
+
+4. Soporte técnico basado en IA capaz de resolver casi todo.
+
+
+5. Sistema de prioridades (crítico / normal / consulta).
+
+
+6. Panel de soporte interno para revisar tickets en 5–10 minutos diarios.
+
+
+7. Rutinas automáticas de seguimiento.
+
+
+8. Sistema de “auto-reparación” (self-healing) de errores comunes.
+
+
+9. Guías visuales automáticas generadas por IA.
+
+
+10. Política de soporte profesional.
+
+
+
+Esto pone tu empresa a nivel Toast, Square, Olo o Uber Eats, pero manejada por una sola persona.
+
+
+
+
+===== SECCIÓN 827 — 🟥 1. BOT DE SOPORTE PRINCIPAL (24/7) =====
+
+
+🟥 1. BOT DE SOPORTE PRINCIPAL (24/7)
+
+El soporte principal será vía:
+
+WhatsApp
+
+Panel interno web
+
+Mensajes desde la app restaurante
+
+Mensajes desde cocina
+
+
+El bot debe manejar 80–90% de consultas.
+
+Lo harás con:
+
+UltraMsg / ChatAPI + n8n + IA
+
+Este bot responderá automáticamente:
+
+A) Dudas del restaurante:
+
+¿Cómo agrego un plato?
+
+¿Está el QR activo?
+
+¿Dónde veo las ventas?
+
+¿Cómo cambio el menú?
+
+¿Cómo veo el tiempo de cocina?
+
+¿Cómo cierro el día?
+
+
+B) Dudas técnicas:
+
+No carga el QR
+
+No llegan pedidos a cocina
+
+No se escucha la voz
+
+Problemas con conexión
+
+Error con Flow
+
+
+
+
+
+===== SECCIÓN 850 — 🟧 4. SOPORTE DE VOZ AUTOMÁTICO =====
+
+
+🟧 4. SOPORTE DE VOZ AUTOMÁTICO
+
+Con Realtime API, puedes enviar:
+
+audios del staff
+
+audios del cliente final
+
+audios del administrador
+
+
+El bot transcribe y responde sin intervención tuya.
+
+Ejemplo real:
+
+Garzón dice:
+
+> “La pantalla no está actualizando pedidos.”
+
+
+
+Bot IA responde:
+
+> “Reinicia la pestaña del KDS.
+Si no funciona, te envío un link para abrir una nueva sesión.”
+
+
+
+
+
+
+===== SECCIÓN 852 — 🟥 6. PANEL DE SOPORTE INTERNO (tu vista total) =====
+
+
+🟥 6. PANEL DE SOPORTE INTERNO (tu vista total)
+
+En Retool o Appsmith:
+
+Verás:
+
+tickets abiertos
+
+por prioridad
+
+por restaurante
+
+por tiempo abierto
+
+logs del sistema
+
+mensajes del bot
+
+errores de IA
+
+reintentos fallidos
+
+sugerencias del restaurante
+
+
+Este panel te dejará:
+
+⚡ resolver soporte en menos de 10 minutos al día
+⚡ detectar restaurantes problemáticos
+⚡ evitar churn fácilmente
+
+
+
+
+===== SECCIÓN 855 — 🟥 9. Políticas de soporte profesional (Chile) =====
+
+
+🟥 9. Políticas de soporte profesional (Chile)
+
+Tener reglas claras reduce tu tiempo y evita abusos.
+
+Tu política será:
+
+soporte por WhatsApp 10:00–23:00
+
+soporte crítico 24/7
+
+respuesta promedio 5–15 minutos
+
+soporte vía bot o humano
+
+capacitación inicial incluida
+
+configuraciones especiales → costo adicional
+
+
+Esto te protege legal y operativamente.
+
+
+
+
+===== SECCIÓN 1002 — 🤖🧑‍🍳 DÍA 57.1 — SOPORTE HÍBRIDO IA + HUMANO (ATENCIÓN AVANZADA) =====
+
+
+🤖🧑‍🍳 DÍA 57.1 — SOPORTE HÍBRIDO IA + HUMANO (ATENCIÓN AVANZADA)
+
+🎯 Objetivo del día
+
+Implementar un sistema donde:
+
+✔ La IA atiende automáticamente el 90–95% de las consultas de los clientes
+
+✔ El restaurante interviene solo en casos críticos (manual override)
+
+✔ El dueño o encargado recibe alertas solo cuando debe intervenir
+
+✔ Todo queda registrado para análisis y mejora continua
+
+✔ La experiencia es fluida, rápida, clara y profesional
+
+Este módulo convierte a Mesa IA en una “recepcionista digital inteligente”.
+
+
+
+
+===== SECCIÓN 1010 — 8️⃣ Nueva sección en Panel: “Centro de Soporte” =====
+
+
+8️⃣ Nueva sección en Panel: “Centro de Soporte”
+
+Incluye:
+
+🟩 Conversaciones activas
+
+Con colores:
+
+verde: IA resolviendo
+
+amarillo: espera humana
+
+rojo: reclama urgente
+
+
+🟨 Tareas pendientes del personal
+
+Ej:
+
+llevar agua
+
+confirmar si hay un plato
+
+reemplazar plato
+
+revisar sabor
+
+
+🟥 Reclamos del día
+
+Con clasificación por IA:
+
+temperatura
+
+demora
+
+sabor
+
+servicio
+
+pago
+
+porciones
+
+
+🟦 Rendimiento de la IA (muy importante)
+
+% consultas resueltas por IA
+
+reclamos resueltos
+
+reclamos escalados
+
+reducción de carga al personal
+
+
+Esto es uno de tus puntos de venta más fuertes.
+
+
+
+
+===== SECCIÓN 1121 — ✔ C) Preguntas básicas de soporte =====
+
+
+✔ C) Preguntas básicas de soporte
+
+Todo contestado por IA.
+
+
+
+
+===== SECCIÓN 1128 — ✔ 1) Soporte básico =====
+
+
+✔ 1) Soporte básico
+
+Todo cubierto por IA.
+
+Solo tú ves:
+
+casos complejos
+
+cambios avanzados
+
+clientes premium
+
+cadenas
+
+
+Tiempo diario: 10–20 minutos.
+
+
+
+
+===== SECCIÓN 1131 — 🟩 3. OPTIMIZACIÓN DEL PRODUCTO PARA REDUCIR SOPORTE =====
+
+
+🟩 3. OPTIMIZACIÓN DEL PRODUCTO PARA REDUCIR SOPORTE
+
+Para llegar a 500 clientes necesitas menos soporte por restaurante.
+
+Implementa:
+
+
+
+
+===== SECCIÓN 1216 — ⭐ 5. Soporte IA + humano escalado =====
+
+
+⭐ 5. Soporte IA + humano escalado
+
+Necesitas:
+
+bandeja única de soporte
+
+IA responde lo simple
+
+tú o tu equipo responden lo difícil
+
+prioridad para clientes Pro+
+
+
+Esto evita saturarte.
+
+
+
+
+===== SECCIÓN 1233 — 🟩 10. Soporte IA + humano escalado =====
+
+
+🟩 10. Soporte IA + humano escalado
+
+Día para integrar:
+👉 Día 57 (Automatizaciones de operación)
+porque ahí diseñamos todo el flujo de soporte, pero faltaba la bandeja unificada.
+
+

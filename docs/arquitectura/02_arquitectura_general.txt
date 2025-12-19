@@ -1,0 +1,267 @@
+=== MÓDULO 02 — 02_arquitectura_general ===
+
+
+
+===== SECCIÓN 22 — 🧬 MAPA GENERAL DEL SAAS — MESA IA (MEJORAS AL SAAS) =====
+
+
+🧬 MAPA GENERAL DEL SAAS — MESA IA (MEJORAS AL SAAS)
+
+
+
+===== SECCIÓN 70 — 🟩 2. Arquitectura del negocio (versión perfecta) =====
+
+
+🟩 2. Arquitectura del negocio (versión perfecta)
+
+Antes de escribir una sola línea de código, necesitas entender la estructura final y perfecta de MESA IA.
+
+
+===== SECCIÓN 71 — 🔷 Arquitectura Completa (Versión 2025) =====
+
+
+🔷 Arquitectura Completa (Versión 2025)
+
+Cliente (Restaurante)
+QR seguro en mesa
+Web-QR (Next.js)
+Menú dinámico
+Pedido por texto
+Pedido por voz
+Pago en Flow
+Pago en caja
+Historial de sesión
+Validación antifraude
+Fingerprint automático
+
+Cocina
+Panel de cocina en tiempo real
+Órdenes entrantes
+Cambios de estado
+Reportes del día
+Control de stock rápido
+
+Administrador del restaurante
+Configurar menú
+Configurar stock inteligente
+Configurar la IA
+Configurar QR
+Configurar mesas
+Revisar ventas
+Hacer cierres diarios
+Revisar comportamiento sospechoso
+Revisar historial IA
+
+Tú (dueño del SaaS MESA IA)
+Multi-tenancy (muchos restaurantes)
+Panel MESA IA (administración total)
+Crear cuentas de restaurante
+Bloquear restaurante
+Control de cobranza
+Logs de IA
+Auditoría antifraude
+Control de uso de IA por voz (para que no se te vayan los costos)
+—
+
+🟨 3. Instalación paso a paso en tu computador
+
+Haz EXACTAMENTE esto y sin saltar nada.
+
+
+===== SECCIÓN 454 — 🚀 DÍA 31 — Arquitectura de Alta Estabilidad + Escalabilidad de MESA IA =====
+
+
+🚀 DÍA 31 — Arquitectura de Alta Estabilidad + Escalabilidad de MESA IA
+
+🎯 Objetivo del día
+
+Hoy vas a:
+
+1. Dejar la estructura final del backend de MESA IA.
+
+
+2. Organizar el proyecto en carpetas limpias y mantenibles.
+
+
+3. Separar responsabilidades (auth, mesas, pedidos, IA, pagos).
+
+
+4. Preparar el proyecto para crecer sin reescribir todo.
+
+
+5. Dejar la app más rápida, más segura, más barata y más fácil de mantener.
+
+
+
+Este día es crítico porque muchos proyectos fallan por “andar parchando”.
+
+Tú hoy vas a dejar bases profesionales, como lo haría un SaaS internacional.
+
+
+
+
+===== SECCIÓN 538 — 🟦 2. Arquitectura del sistema de Voz =====
+
+
+🟦 2. Arquitectura del sistema de Voz
+
+Cliente habla → Micrófono → Reconocimiento de voz → Texto
+Texto → IA → Respuesta inteligente
+Respuesta → Audio generado (voz humana)
+Audio → Reproducido en el browser
+
+Para el restaurante:
+
+Administrador habla → IA clasifica comando → Acciones rápidas
+
+
+
+
+===== SECCIÓN 775 — 🚀 DÍA 49 — Optimización DESEMPEÑO + VELOCIDAD + ESCALABILIDAD (Arquitectura Empresarial) =====
+
+
+🚀 DÍA 49 — Optimización DESEMPEÑO + VELOCIDAD + ESCALABILIDAD (Arquitectura Empresarial)
+
+🎯 Objetivo del día
+
+Hoy dejarás MESA IA funcionando con estándares de:
+
+Uber Eats
+
+Rappi
+
+Amazon
+
+Toast
+
+DoorDash
+
+Square
+
+
+Tu meta:
+
+⚡ Tiempo de carga inicial: < 0,8 segundos
+⚡ Respuesta de IA: 100–300ms
+⚡ Tiempo entre pedido y cocina: < 50ms
+⚡ Transcripción de voz casi instantánea
+⚡ Cero caídas incluso con 10.000 pedidos al día
+
+
+
+
+===== SECCIÓN 879 — 🟥 1. ARQUITECTURA MULTI-SUCURSAL PERFECTA =====
+
+
+🟥 1. ARQUITECTURA MULTI-SUCURSAL PERFECTA
+
+En tu base de datos (Supabase), crea las tablas:
+
+restaurants
+
+Cada restaurante individual.
+
+chains
+
+Cada cadena (empresa madre).
+
+chain_restaurants
+
+Relación entre cadena y sus locales.
+
+users
+
+Usuarios de toda la plataforma (gerentes, dueños, administradores, cocina, garzones).
+
+user_roles
+
+Roles que determinan permisos.
+
+audits
+
+Registro de acciones realizadas.
+
+inventory (stock)
+
+Para stock global o individual.
+
+chain_menu_templates
+
+Menú base que se replica a los locales.
+
+
+
+
+===== SECCIÓN 1160 — 🚀 MAPA GENERAL DEL SaaS — MESA IA =====
+
+
+🚀 MAPA GENERAL DEL SaaS — MESA IA
+
+(Arquitectura completa, módulos, conexiones, flujos y tecnologías)
+
+
+
+
+===== SECCIÓN 1161 — 🟦 1. ARQUITECTURA GENERAL DEL SISTEMA =====
+
+
+🟦 1. ARQUITECTURA GENERAL DEL SISTEMA
+
+Mesa IA está construido con una arquitectura modular, escalable, event-driven y optimizada para funcionamiento en tiempo real.
+
+📌 Arquitectura por capas
+
+✔ Capa 1 — Frontend (Interfaz del Cliente y Restaurante)
+
+Construido en:
+
+Next.js 14
+
+React Server Components
+
+Tailwind CSS
+
+Shadcn UI
+
+
+Se divide en dos experiencias:
+
+1. Interfaz Cliente (Mesa QR, Delivery, Reservas)
+
+vista QR
+
+vista menú IA
+
+vista carrito
+
+vista pago Flow
+
+vista estado del pedido
+
+vista reserva
+
+vista delivery/pickup
+
+
+2. Interfaz Restaurante (Panel Admin)
+
+panel de menú
+
+control de stock
+
+reservas
+
+delivery
+
+KDS (cocina)
+
+métricas
+
+configuración
+
+QR generator
+
+notificaciones internas
+
+
+

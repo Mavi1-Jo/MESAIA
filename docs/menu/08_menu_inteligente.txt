@@ -1,0 +1,1103 @@
+=== MÓDULO 08 — 08_menu_inteligente ===
+
+
+
+===== SECCIÓN 30 — 🟫 Módulo Menú =====
+
+
+🟫 Módulo Menú
+
+Carga de menú (corporativo + overrides)
+Imágenes desde Supabase Storage
+API de menú súper optimizada (cache + edge functions)
+
+
+
+===== SECCIÓN 42 — 🟫 3.2 Menú + Stock =====
+
+
+🟫 3.2 Menú + Stock
+
+chain_menu_items
+menu_items
+menu_categories
+ingredients
+ingredient_stock
+ingredient_usage (recetas)
+stock_events
+
+
+===== SECCIÓN 60 — 🟦 FASE 2 — Sistema de Menú + Stock inteligente (Días 16–20) =====
+
+
+🟦 FASE 2 — Sistema de Menú + Stock inteligente (Días 16–20)
+
+✔ Menú Corporativo + Local
+[ ] Crear tablas: chain_menu_items, menu_items, menu_categories
+[ ] CRUD completo en Panel Restaurante
+[ ] Carga de imágenes desde Supabase Storage
+[ ] Sincronización cadena → sucursal
+[ ] Overrides por sucursal
+
+✔ Stock por porciones realista (Mejora día 18)
+
+[ ] Tabla: ingredient_stock
+[ ] Tabla: ingredient_usage (recetas por plato)
+[ ] Lógica: pedido → descontar porciones
+[ ] Notificaciones: stock bajo
+[ ] “Plato agotado” en tiempo real
+[ ] Botón “agotado manual” (cocina)
+
+
+===== SECCIÓN 130 — 🚀 DÍA 6 — Modelo de Menú + Stock por Plato + Mostrar menú básico en la mesa =====
+
+
+🚀 DÍA 6 — Modelo de Menú + Stock por Plato + Mostrar menú básico en la mesa
+
+🎯 Objetivo del día
+
+Hoy vas a:
+
+1. Crear las tablas de categorías de menú y platos con soporte para stock por plato.
+2. Insertar un menú de ejemplo para tu restaurante demo.
+3. Mostrar ese menú en la vista pública /mesa/[token].
+4. Dejar la base perfecta para:
+
+IA que recomiende platos
+Stock inteligente
+Antifraude de pedidos
+Control de ventas por plato
+
+
+===== SECCIÓN 132 — 🟩 2. Insertar un menú de ejemplo para el restaurante demo =====
+
+
+🟩 2. Insertar un menú de ejemplo para el restaurante demo
+
+Vamos a darle comida real al restaurante demo.
+
+2.1. Obtener el id del restaurante demo
+
+En SQL Editor:
+
+select id, name, slug from public.restaurants;
+
+Copia el id de tu demo, por ejemplo:
+
+a1b2c3d4-....
+
+2.2. Insertar categorías de ejemplo
+
+insert into public.menu_categories (restaurant_id, name, description, position)
+values
+  ('AQUI_ID_RESTAURANT', 'Entradas', 'Para comenzar la experiencia', 1),
+  ('AQUI_ID_RESTAURANT', 'Platos de fondo', 'Platos principales', 2),
+  ('AQUI_ID_RESTAURANT', 'Postres', 'Dulces para terminar', 3),
+  ('AQUI_ID_RESTAURANT', 'Bebidas', 'Bebestibles fríos y calientes', 4)
+returning *;
+
+Copia al menos el id de una categoría de “Platos de fondo” y otra de “Bebidas”.
+
+2.3. Insertar platos de ejemplo
+
+insert into public.menu_items (restaurant_id, category_id, name, description, price_clp, stock_quantity, stock_status, is_recommended)
+values
+  -- Entradas
+  ('AQUI_ID_RESTAURANT', (select id from menu_categories where name = 'Entradas' and restaurant_id = 'AQUI_ID_RESTAURANT' limit 1),
+    'Empanadas de pino', 'Empanadas caseras fritas, 2 unidades.', 3800, 20, 'available', true),
+  ('AQUI_ID_RESTAURANT', (select id from menu_categories where name = 'Entradas' and restaurant_id = 'AQUI_ID_RESTAURANT' limit 1),
+    'Sopa del día', 'Sopa casera preparada según el menú diario.', 3500, 10, 'available', false),
+
+  -- Platos de fondo
+  ('AQUI_ID_RESTAURANT', (select id from menu_categories where name = 'Platos de fondo' and restaurant_id = 'AQUI_ID_RESTAURANT' limit 1),
+    'Lomo vetado a la parrilla', 'Acompañado de papas rústicas y ensalada.', 12900, 8, 'available', true),
+  ('AQUI_ID_RESTAURANT', (select id from menu_categories where name = 'Platos de fondo' and restaurant_id = 'AQUI_ID_RESTAURANT' limit 1),
+    'Salmón a la plancha', 'Con puré de papas y ensalada verde.', 13500, 6, 'available', true),
+  ('AQUI_ID_RESTAURANT', (select id from menu_categories where name = 'Platos de fondo' and restaurant_id = 'AQUI_ID_RESTAURANT' limit 1),
+    'Pastel de choclo', 'Receta tradicional chilena en paila de greda.', 9900, 12, 'available', false),
+
+  -- Postres
+  ('AQUI_ID_RESTAURANT', (select id from menu_categories where name = 'Postres' and restaurant_id = 'AQUI_ID_RESTAURANT' limit 1),
+    'Leche asada', 'Postre casero tradicional.', 3900, 10, 'available', false),
+  ('AQUI_ID_RESTAURANT', (select id from menu_categories where name = 'Postres' and restaurant_id = 'AQUI_ID_RESTAURANT' limit 1),
+    'Brownie con helado', 'Brownie tibio con helado de vainilla.', 4500, 7, 'available', true),
+
+  -- Bebidas
+  ('AQUI_ID_RESTAURANT', (select id from menu_categories where name = 'Bebidas' and restaurant_id = 'AQUI_ID_RESTAURANT' limit 1),
+    'Bebida lata', 'Bebida en lata 350cc, varios sabores.', 1800, null, 'available', false),
+  ('AQUI_ID_RESTAURANT', (select id from menu_categories where name = 'Bebidas' and restaurant_id = 'AQUI_ID_RESTAURANT' limit 1),
+    'Jugo natural de naranja', 'Exprimido al momento, sin azúcar añadida.', 3200, 15, 'available', true);
+
+> Nota:
+
+stock_quantity = null significa “no controlo stock para este ítem” (por ejemplo, bebida lata si el local siempre tiene mucha).
+
+stock_status la controla el sistema según stock; más adelante haremos funciones para esto.
+
+
+===== SECCIÓN 133 — 🟩 3. Mostrar el menú básico en la vista de mesa /mesa/[token] =====
+
+
+🟩 3. Mostrar el menú básico en la vista de mesa /mesa/[token]
+
+Ahora vamos a hacer que el cliente vea el menú de su restaurante.
+
+3.1. Modificar la página /mesa/[token]/page.tsx
+
+Vamos a:
+
+cargar categorías + platos del restaurante
+agruparlos por categoría
+mostrar solo los que is_available = true
+no mostrar los stock_status = 'soldout' (esto será tu lógica básica de stock).
+
+Abre src/app/mesa/[token]/page.tsx y reemplaza su contenido por esta versión ampliada:
+
+// src/app/mesa/[token]/page.tsx
+import { supabaseServer } from "@/lib/supabaseServer";
+import { notFound } from "next/navigation";
+
+type Props = {
+  params: {
+    token: string;
+  };
+};
+
+type TableRow = {
+  id: string;
+  name: string;
+  restaurant_id: string;
+  is_active: boolean;
+};
+
+type RestaurantRow = {
+  id: string;
+  name: string;
+  city: string | null;
+  country: string | null;
+};
+
+type MenuCategory = {
+  id: string;
+  name: string;
+  description: string | null;
+  position: number | null;
+};
+
+type MenuItem = {
+  id: string;
+  name: string;
+  description: string | null;
+  price_clp: number;
+  stock_quantity: number | null;
+  stock_status: string;
+  is_available: boolean;
+  category_id: string | null;
+};
+
+export default async function MesaPublicPage({ params }: Props) {
+  const { token } = params;
+
+  // 1. Buscar la mesa por qr_token
+  const { data: table, error: tableError } = await supabaseServer
+    .from("tables")
+    .select("id, name, restaurant_id, is_active")
+    .eq("qr_token", token)
+    .maybeSingle<TableRow>();
+
+  if (tableError) {
+    console.error("Error fetching table by token:", tableError);
+  }
+
+  if (!table || !table.is_active) {
+    notFound();
+  }
+
+  // 2. Buscar el restaurante asociado
+  const { data: restaurant, error: restaurantError } = await supabaseServer
+    .from("restaurants")
+    .select("id, name, city, country")
+    .eq("id", table.restaurant_id)
+    .maybeSingle<RestaurantRow>();
+
+  if (restaurantError) {
+    console.error("Error fetching restaurant:", restaurantError);
+  }
+
+  if (!restaurant) {
+    notFound();
+  }
+
+  // 3. Cargar categorías activas del restaurante
+  const { data: categories, error: categoriesError } = await supabaseServer
+    .from("menu_categories")
+    .select("id, name, description, position")
+    .eq("restaurant_id", restaurant.id)
+    .eq("is_active", true)
+    .order("position", { ascending: true });
+
+  if (categoriesError) {
+    console.error("Error fetching categories:", categoriesError);
+  }
+
+  // 4. Cargar ítems de menú disponibles (no vendidos)
+  const { data: items, error: itemsError } = await supabaseServer
+    .from("menu_items")
+    .select(
+      "id, name, description, price_clp, stock_quantity, stock_status, is_available, category_id"
+    )
+    .eq("restaurant_id", restaurant.id)
+    .eq("is_available", true);
+
+  if (itemsError) {
+    console.error("Error fetching menu items:", itemsError);
+  }
+
+  const visibleItems: MenuItem[] =
+    (items || []).filter((item) => item.stock_status !== "soldout") ?? [];
+
+  return (
+    <main className="min-h-screen bg-slate-950 text-slate-50 flex items-center justify-center p-4">
+      <div className="w-full max-w-3xl space-y-6">
+        {/* Encabezado */}
+        <header className="bg-slate-900/70 border border-slate-800 rounded-2xl p-4 space-y-1 text-center">
+          <p className="text-xs uppercase tracking-wide text-slate-400">
+            Estás usando
+          </p>
+          <h1 className="text-2xl font-bold">MESA IA</h1>
+          <p className="text-sm text-slate-400">
+            Pedidos inteligentes para{" "}
+            <span className="font-semibold">{restaurant.name}</span>.
+          </p>
+          <p className="text-xs text-slate-500">
+            Mesa: <span className="font-semibold">{table.name}</span> –{" "}
+            {restaurant.city ?? "Ciudad no registrada"},{" "}
+            {restaurant.country ?? "País no registrado"}
+          </p>
+        </header>
+
+        {/* Menú básico */}
+        <section className="bg-slate-900/60 border border-slate-800 rounded-2xl p-4 space-y-3">
+          <h2 className="text-lg font-semibold mb-1">Menú disponible</h2>
+
+          {(!categories || categories.length === 0) && (
+            <p className="text-sm text-slate-400">
+              El menú aún no está configurado para este restaurante.
+            </p>
+          )}
+
+          {categories &&
+            categories.length > 0 &&
+            categories.map((cat: MenuCategory) => {
+              const catItems = visibleItems.filter(
+                (item) => item.category_id === cat.id
+              );
+
+              if (catItems.length === 0) {
+                return null;
+              }
+
+              return (
+                <div key={cat.id} className="mt-3">
+                  <h3 className="text-md font-semibold">
+                    {cat.name}
+                  </h3>
+                  {cat.description && (
+                    <p className="text-xs text-slate-400 mb-1">
+                      {cat.description}
+                    </p>
+                  )}
+                  <div className="space-y-2 mt-2">
+                    {catItems.map((item) => (
+                      <div
+                        key={item.id}
+                        className="flex items-start justify-between border border-slate-800 rounded-xl p-3 bg-slate-950/60"
+                      >
+                        <div className="pr-3">
+                          <p className="font-medium text-sm">
+                            {item.name}
+                          </p>
+                          {item.description && (
+                            <p className="text-xs text-slate-400">
+                              {item.description}
+                            </p>
+                          )}
+                          {item.stock_quantity !== null && (
+                            <p className="text-[11px] text-slate-500 mt-1">
+                              Stock estimado: {item.stock_quantity} porciones.
+                            </p>
+                          )}
+                        </div>
+                        <div className="text-right">
+                          <p className="font-semibold text-sm">
+                            ${item.price_clp.toLocaleString("es-CL")}
+                          </p>
+                          {item.stock_status === "low" && (
+                            <p className="text-[11px] text-amber-400">
+                              Poco stock
+                            </p>
+                          )}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              );
+            })}
+        </section>
+
+        {/* Nota seguridad */}
+        <section className="text-[11px] text-slate-500 border-t border-slate-800 pt-3">
+          <p>
+            Esta vista es solo informativa. Próximamente podrás hacer tus
+            pedidos directamente desde aquí usando IA, texto o audio.
+          </p>
+        </section>
+      </div>
+    </main>
+  );
+}
+
+Guarda el archivo.
+
+
+===== SECCIÓN 140 — 🚀 DÍA 7 — Panel del restaurante para gestionar el MENÚ (crear/editar platos sin tocar SQL) =====
+
+
+🚀 DÍA 7 — Panel del restaurante para gestionar el MENÚ (crear/editar platos sin tocar SQL)
+
+🎯 Objetivo del día
+
+Hoy vas a:
+
+1. Crear una sección en el panel /r/[slug]/admin para que el restaurante vea sus categorías y platos.
+2. Permitir crear platos nuevos desde el navegador (formulario simple).
+3. Dejar lista la base para luego poder editar y desactivar platos (sin necesidad de SQL).
+
+> Aún no agregaremos auth/seguridad fina; eso viene después.
+Hoy el foco es el CRUD básico de menú del restaurante.
+
+
+===== SECCIÓN 142 — 🟩 2. Modificar el panel /r/[slug]/admin para incluir MENÚ =====
+
+
+🟩 2. Modificar el panel /r/[slug]/admin para incluir MENÚ
+
+2.1. Abrir src/app/r/[slug]/admin/page.tsx
+
+Ahora el panel debe cargar:
+
+datos del restaurante
+mesas
+categorías
+platos
+
+Vamos a ampliar el componente para traer también menú.
+
+Reemplaza el contenido actual de page.tsx por este (es largo pero te lo dejo armado):
+
+// src/app/r/[slug]/admin/page.tsx
+import { supabaseServer } from "@/lib/supabaseServer";
+import { notFound } from "next/navigation";
+import Link from "next/link";
+
+type Props = {
+  params: {
+    slug: string;
+  };
+};
+
+export default async function RestaurantAdminPage({ params }: Props) {
+  const { slug } = params;
+
+  // 1. Obtener restaurante por slug
+  const { data: restaurant, error: restaurantError } = await supabaseServer
+    .from("restaurants")
+    .select("*")
+    .eq("slug", slug)
+    .maybeSingle();
+
+  if (restaurantError) {
+    console.error("Error fetching restaurant:", restaurantError);
+  }
+
+  if (!restaurant) {
+    notFound();
+  }
+
+  // 2. Obtener mesas
+  const { data: tables, error: tablesError } = await supabaseServer
+    .from("tables")
+    .select("id, name, qr_token, is_active, created_at")
+    .eq("restaurant_id", restaurant.id)
+    .order("created_at", { ascending: true });
+
+  if (tablesError) {
+    console.error("Error fetching tables:", tablesError);
+  }
+
+  // 3. Obtener categorías de menú
+  const { data: categories, error: categoriesError } = await supabaseServer
+    .from("menu_categories")
+    .select("id, name, description, position, is_active")
+    .eq("restaurant_id", restaurant.id)
+    .order("position", { ascending: true });
+
+  if (categoriesError) {
+    console.error("Error fetching categories:", categoriesError);
+  }
+
+  // 4. Obtener ítems de menú
+  const { data: items, error: itemsError } = await supabaseServer
+    .from("menu_items")
+    .select(
+      "id, name, description, price_clp, is_available, stock_quantity, stock_status, category_id"
+    )
+    .eq("restaurant_id", restaurant.id)
+    .order("created_at", { ascending: true });
+
+  if (itemsError) {
+    console.error("Error fetching menu items:", itemsError);
+  }
+
+  return (
+    <main className="min-h-screen bg-slate-950 text-slate-50 p-6">
+      <div className="max-w-6xl mx-auto space-y-8">
+        {/* Header restaurante */}
+        <header className="flex flex-col gap-2 border-b border-slate-800 pb-4">
+          <h1 className="text-3xl font-bold">
+            Panel Restaurante – {restaurant.name}
+          </h1>
+          <p className="text-sm text-slate-400">
+            Slug: <span className="font-mono">{restaurant.slug}</span>
+          </p>
+          <p className="text-sm text-slate-400">
+            Ciudad: {restaurant.city ?? "No definida"} – País:{" "}
+            {restaurant.country ?? "No definido"}
+          </p>
+        </header>
+
+        {/* Sección Mesas */}
+        <section className="space-y-4">
+          <div className="flex items-center justify-between">
+            <h2 className="text-xl font-semibold">Mesas configuradas</h2>
+            <span className="text-sm text-slate-400">
+              Total: {tables?.length ?? 0}
+            </span>
+          </div>
+
+          {(!tables || tables.length === 0) && (
+            <p className="text-slate-400">
+              Aún no hay mesas creadas para este restaurante.
+            </p>
+          )}
+
+          {tables && tables.length > 0 && (
+            <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-4">
+              {tables.map((table) => (
+                <div
+                  key={table.id}
+                  className="border border-slate-800 rounded-xl p-4 bg-slate-900/60 text-sm"
+                >
+                  <h3 className="text-base font-semibold mb-1">
+                    {table.name}
+                  </h3>
+                  <p className="text-[11px] text-slate-400 mb-1">
+                    ID: <span className="font-mono">{table.id}</span>
+                  </p>
+                  <p className="text-[11px] text-slate-400 mb-1">
+                    QR Token:{" "}
+                    <span className="font-mono break-all">
+                      {table.qr_token}
+                    </span>
+                  </p>
+                  <p className="text-[11px] mt-1">
+                    Estado:{" "}
+                    <span
+                      className={
+                        table.is_active
+                          ? "text-emerald-400"
+                          : "text-rose-400"
+                      }
+                    >
+                      {table.is_active ? "Activa" : "Inactiva"}
+                    </span>
+                  </p>
+                  <p className="text-[11px] text-slate-500 mt-1">
+                    Creada:{" "}
+                    {table.created_at
+                      ? new Date(table.created_at).toLocaleString("es-CL")
+                      : "-"}
+                  </p>
+                  <p className="text-[11px] text-slate-500 mt-2">
+                    Ruta de prueba:{" "}
+                    <span className="font-mono">
+                      /mesa/{table.qr_token}
+                    </span>
+                  </p>
+                </div>
+              ))}
+            </div>
+          )}
+        </section>
+
+        {/* Sección Menú */}
+        <section className="space-y-4 border-t border-slate-800 pt-6">
+          <div className="flex items-center justify-between">
+            <h2 className="text-xl font-semibold">Menú del restaurante</h2>
+            <div className="flex gap-2">
+              <Link
+                href={`/r/${slug}/admin/menu/nuevo`}
+                className="text-xs px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white"
+              >
+                + Crear nuevo plato
+              </Link>
+            </div>
+          </div>
+
+          {(!categories || categories.length === 0) && (
+            <p className="text-sm text-slate-400">
+              Aún no hay categorías de menú. Por ahora las creaste por SQL,
+              pero más adelante podrás gestionarlas desde aquí.
+            </p>
+          )}
+
+          {categories && categories.length > 0 && (
+            <div className="space-y-6">
+              {categories.map((cat) => {
+                const catItems =
+                  items?.filter((item) => item.category_id === cat.id) ?? [];
+
+                return (
+                  <div key={cat.id} className="space-y-2">
+                    <div className="flex items-center justify-between">
+                      <div>
+                        <h3 className="text-lg font-semibold">
+                          {cat.name}
+                        </h3>
+                        {cat.description && (
+                          <p className="text-xs text-slate-400">
+                            {cat.description}
+                          </p>
+                        )}
+                      </div>
+                      <p className="text-xs text-slate-400">
+                        {cat.is_active ? "Activa" : "Inactiva"} ·{" "}
+                        {catItems.length} platos
+                      </p>
+                    </div>
+
+                    {catItems.length === 0 && (
+                      <p className="text-xs text-slate-500">
+                        No hay platos en esta categoría.
+                      </p>
+                    )}
+
+                    {catItems.length > 0 && (
+                      <div className="grid md:grid-cols-2 gap-3">
+                        {catItems.map((item) => (
+                          <div
+                            key={item.id}
+                            className="border border-slate-800 rounded-xl p-3 bg-slate-900/60 text-sm flex flex-col justify-between"
+                          >
+                            <div>
+                              <p className="font-semibold">{item.name}</p>
+                              {item.description && (
+                                <p className="text-xs text-slate-400">
+                                  {item.description}
+                                </p>
+                              )}
+                            </div>
+                            <div className="mt-2 flex items-center justify-between text-xs">
+                              <div className="space-y-1">
+                                <p className="font-mono text-slate-300">
+                                  ${item.price_clp.toLocaleString("es-CL")}
+                                </p>
+                                {item.stock_quantity !== null && (
+                                  <p className="text-[11px] text-slate-500">
+                                    Stock: {item.stock_quantity} porciones
+                                  </p>
+                                )}
+                                <p className="text-[11px]">
+                                  Estado:{" "}
+                                  <span
+                                    className={
+                                      item.is_available
+                                        ? "text-emerald-400"
+                                        : "text-rose-400"
+                                    }
+                                  >
+                                    {item.is_available
+                                      ? "Disponible"
+                                      : "No disponible"}
+                                  </span>
+                                </p>
+                                {item.stock_status === "low" && (
+                                  <p className="text-[11px] text-amber-400">
+                                    Poco stock
+                                  </p>
+                                )}
+                              </div>
+                              {/* Más adelante aquí pondremos botón para editar */}
+                              <div className="text-right text-[11px] text-slate-500">
+                                <p>ID:</p>
+                                <p className="font-mono break-all">
+                                  {item.id}
+                                </p>
+                              </div>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </section>
+
+        {/* Nota final */}
+        <section className="mt-8 border-t border-slate-800 pt-4 text-sm text-slate-400">
+          <p>
+            Desde este panel, pronto podrás editar mesas, generar códigos QR,
+            configurar menús avanzados, stock, IA de recomendaciones y
+            ver pedidos en tiempo real.
+          </p>
+        </section>
+      </div>
+    </main>
+  );
+}
+
+Guarda el archivo.
+
+
+===== SECCIÓN 496 — 📶 DÍA 33.1 — MODO OFFLINE LIGERO + TOLERANCIA A FALLOS (MENÚ SIEMPRE DISPONIBLE) =====
+
+
+📶 DÍA 33.1 — MODO OFFLINE LIGERO + TOLERANCIA A FALLOS (MENÚ SIEMPRE DISPONIBLE)
+
+🎯 Objetivo del día
+
+Que Mesa IA funcione lo mejor posible aunque:
+
+el internet del restaurante falle
+
+haya microcortes de red
+
+el servidor tarde en responder
+
+
+Sin prometer “modo offline total” (eso requiere instalación local), pero sí:
+
+1. El menú se vea aunque no haya internet por unos minutos.
+
+
+2. El cliente pueda seguir viendo su carrito.
+
+
+3. Si se pierde la conexión justo al enviar el pedido, se maneje bien el error.
+
+
+4. Nada se envíe dos veces.
+
+
+5. El sistema avise al cliente y al restaurante si hay problemas.
+
+
+
+
+
+
+===== SECCIÓN 583 — 🟦 5. Paso 3 del wizard: Menú inicial =====
+
+
+🟦 5. Paso 3 del wizard: Menú inicial
+
+Aquí no queremos que el dueño se agobie.
+Le damos 2 opciones:
+
+1. Cargar menú rápido (recomendado):
+
+“Escribe 5–10 platos principales y sus precios (pueden ser generales).”
+
+
+
+2. Lo haré después
+
+y creamos 3–4 platos demo que él pueda ver para entender.
+
+
+
+
+5.1. Opción 1 — Insertar platos
+
+Formulario:
+
+Textarea donde escriba algo tipo:
+
+Lomo a lo pobre - 9.990
+Reineta a la plancha - 8.500
+Pastel de choclo - 7.900
+Ensalada César - 6.500
+Papas fritas - 3.500
+
+
+Luego usas IA (si quieres) para:
+
+separar nombre/precio
+
+crear menu_items
+
+asignarlos al restaurante.
+
+
+5.2. Opción 2 — “Usar menú demo”
+
+Si el dueño no quiere escribir:
+
+Inserta 4–6 platos demo adaptados al rubro elegido (Parrilla, Sushi, etc.).
+
+Especifica que “esto es demo, lo podrás cambiar”.
+
+
+Botón: Continuar con estos platos
+
+Y luego:
+
+Botón: Siguiente → Reservas y horarios
+
+Ruta siguiente: /onboarding/reservas.
+
+
+
+
+===== SECCIÓN 688 — 🧱 Tabla para sincronización de menú (si se maneja corporativamente) =====
+
+
+🧱 Tabla para sincronización de menú (si se maneja corporativamente)
+
+Nueva tabla:
+
+chain_menu_items
+
+Campos:
+
+id
+
+chain_id
+
+name
+
+base_price
+
+description
+
+image_url
+
+category_id
+
+is_active
+
+
+Luego en menu_items agregas:
+
+chain_item_id (nullable)
+
+local_price (nullable)
+
+local_is_active (boolean)
+
+modifiers (jsonb)
+
+
+
+
+
+===== SECCIÓN 693 — 5️⃣ Sincronización inteligente de menú (uno de los puntos más difíciles) =====
+
+
+5️⃣ Sincronización inteligente de menú (uno de los puntos más difíciles)
+
+Debe permitir:
+
+✔ Menú corporativo → sincroniza automáticamente
+✔ Sucursal puede ajustar precio
+✔ Sucursal puede desactivar un plato
+✔ Sucursal puede agregar platos locales (opcional)
+
+Cómo se implementa:
+
+Al actualizar un plato en chain_menu_items:
+
+Se generan eventos:
+
+
+chain_menu_item_updated
+chain_menu_item_created
+chain_menu_item_disabled
+
+Los escucha un Worker / Edge Function que sincroniza en cada restaurante:
+
+si sync_menu_from_chain = true
+
+crea o actualiza en menu_items
+
+
+si el restaurante tiene overrides:
+
+mantiene el override
+
+sincroniza lo demás
+
+
+
+Esto evita que el dueño de cadena tenga que llamar sucursal por sucursal.
+
+
+
+
+===== SECCIÓN 781 — 🟦 3. Caching inteligente para MENÚ y RESTAURANTES =====
+
+
+🟦 3. Caching inteligente para MENÚ y RESTAURANTES
+
+Los restaurantes no cambian el menú cada minuto.
+
+Implementar:
+
+cache de menú de 60 segundos
+
+cache de restaurant config 120 segundos
+
+cache de imágenes de menú 1 día
+
+
+Ejemplo en Next.js:
+
+export const revalidate = 60;
+
+
+
+
+===== SECCIÓN 834 — 🔹 Macro 5 — “No puedo editar menú” =====
+
+
+🔹 Macro 5 — “No puedo editar menú”
+
+> Necesitas permisos de administrador.
+¿Quieres que te active el acceso?
+
+
+
+
+
+
+===== SECCIÓN 843 — 🔹 Macro 14 — “Agregar fotos al menú” =====
+
+
+🔹 Macro 14 — “Agregar fotos al menú”
+
+> Envíame las fotos y las subo yo ahora mismo.
+
+
+
+
+
+
+===== SECCIÓN 890 — 3️⃣ Control de Menú Centralizado =====
+
+
+3️⃣ Control de Menú Centralizado
+
+Corporativo define:
+
+precios base
+
+descuentos
+
+combos
+
+fotos oficiales
+
+descripciones
+
+
+Locales pueden:
+
+subir productos temporales (si corporativo lo permite)
+
+
+
+
+
+===== SECCIÓN 988 — 🟦 2. PLANTILLA DE MENÚ “AUTO-ARMABLE” =====
+
+
+🟦 2. PLANTILLA DE MENÚ “AUTO-ARMABLE”
+
+Cuando seleccionas el tipo de restaurante:
+
+Sushi
+
+Pizzería
+
+Parrillada
+
+Comida china
+
+Cafetería
+
+Comida rápida
+
+Peruano
+
+Dark Kitchen
+
+
+La IA llena automáticamente un menú base estándar con:
+
+Categorías típicas
+
+Productos comunes
+
+Fotos genéricas profesionales
+
+Precios sugeridos
+
+Descripciones limpias
+
+
+De esta forma:
+
+👉 El restaurante NO parte de cero
+👉 Solo necesita editar lo que le gusta
+👉 Y borrar lo que no sirve
+
+Esto reduce el tiempo de instalación de 40 minutos a 3 minutos.
+
+
+
+
+===== SECCIÓN 994 — 📌 2) Video de 20 segundos “Cómo editar el menú” =====
+
+
+📌 2) Video de 20 segundos “Cómo editar el menú”
+
+Muestra:
+
+panel
+
+editar plato
+
+cambiar foto
+
+cambiar precio
+
+
+
+
+
+===== SECCIÓN 1059 — 🟩 3. IA DE RECOMENDACIONES PERSONALIZADAS (cliente usa el menú varias veces) =====
+
+
+🟩 3. IA DE RECOMENDACIONES PERSONALIZADAS (cliente usa el menú varias veces)
+
+La IA detecta:
+
+historial del cliente (si se registra o usa cookies)
+
+platos anteriormente pedidos
+
+preferencias
+
+idioma
+
+dieta
+
+restricciones (opcional)
+
+
+Y dice:
+
+> “La vez anterior pediste Gohan, hoy te recomiendo este nuevo Gohan Crispy.
+Tiempo de entrega: 12 minutos.”
+
+
+
+Esto genera ventas repetidas.
+
+
+
+
+===== SECCIÓN 1084 — 5️⃣ Optimización de imágenes del menú =====
+
+
+5️⃣ Optimización de imágenes del menú
+
+✔ Comprimir imágenes en WebP o AVIF
+
+Peso promedio: 20–80 KB.
+
+✔ CDN automático (Vercel lo hace gratis)
+
+✔ Redimensionar según dispositivo
+
+Evita cargar imágenes gigantes en celulares.
+
+Resultado:
+
+Menú carga en menos de 1 segundo
+
+Menor costo de ancho de banda
+
+
+
+
+
+===== SECCIÓN 1134 — ✔ C) IA que detecta errores en menú =====
+
+
+✔ C) IA que detecta errores en menú
+
+Ejemplo:
+
+> “Hay dos productos con el mismo nombre.”
+
+
+
+IA corrige sola.
+
+
+
+
+===== SECCIÓN 1168 — 🟥 Módulo 2 — Menú IA (Cliente QR) =====
+
+
+🟥 Módulo 2 — Menú IA (Cliente QR)
+
+El cliente:
+
+ve el menú
+
+pregunta por platos
+
+recibe recomendaciones
+
+habla por voz
+
+usa texto
+
+arma su pedido
+
+agrega extras
+
+elige combos
+
+recibe upselling y cross-selling
+
+manda pedido a cocina
+
+
+

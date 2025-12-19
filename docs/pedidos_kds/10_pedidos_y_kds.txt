@@ -1,0 +1,3356 @@
+=== MÓDULO 10 — 10_pedidos_y_kds ===
+
+
+
+===== SECCIÓN 2 — 🧩 FASE 2 — Pedidos + KDS (Día 8 al 18) =====
+
+
+🧩 FASE 2 — Pedidos + KDS (Día 8 al 18)
+
+Objetivo: funcionamiento real completo de restaurante.
+
+Día 8 — Carrito + flujo de orden
+
+Cliente agrega platos.
+Enviar pedido a cocina.
+
+Día 9 — IA que interpreta pedidos
+
+IA convierte texto/voz → orden estructurada.
+Validaciones de precios, stock, cantidades.
+
+Día 10 — Cálculo de tiempos
+
+Tiempo estimado de preparación por plato.
+IA comunica tiempos.
+
+Día 11 — Confirmación inteligente de pedido
+
+Doble validación anti-errores.
+
+Día 12 — Base de datos para órdenes
+
+Tablas de items, estados, historial.
+
+Día 13 — WebSockets / Realtime
+
+Conexión cocina ↔ mesas.
+Eventos instantáneos.
+
+Día 14 — KDS (Kitchen Display System)
+
+Vista de cocina.
+Ordenar por prioridad.
+
+Día 15 — Roles del personal
+
+Admin, chef, garzón, cajero.
+Día 16 — Testing del módulo de cocina
+
+Simulación de cargas.
+
+Día 17 — Módulo de actualización de tiempos
+
+Cocina marca “preparando”, “listo”.
+
+Día 18 — Voz → Pedido
+
+Conversación por micrófono.
+IA transcribe y procesa.
+
+
+
+===== SECCIÓN 33 — 🟫 Módulo Pre-check de Pedido =====
+
+🟫 Módulo Pre-check de Pedido
+
+Mejoras día 30:
+
+Validar:
+
+Mesa real
+Sesión válida
+Riesgo del cliente (pedidos falsos)
+Pago anticipado si corresponde
+Stock
+Bloquea fraudes de pedido antes de pagar
+
+
+
+===== SECCIÓN 35 — 🟫 Módulo KDS (Cocina) =====
+
+🟫 Módulo KDS (Cocina)
+
+Realtime Supabase
+Cambios de estado del pedido
+Notificación al cliente
+
+
+===== SECCIÓN 43 — 🟫 3.3 Pedidos =====
+
+
+🟫 3.3 Pedidos
+
+customer_sessions
+pending_carts + pending_cart_items
+orders
+order_items
+order_status_history
+
+
+===== SECCIÓN 61 — 🟦 FASE 3 — Flujo de Pedidos (Días 21–30) =====
+
+
+🟦 FASE 3 — Flujo de Pedidos (Días 21–30)
+
+✔ Carrito pendiendo
+
+[ ] Tabla pending_carts
+[ ] Tabla pending_cart_items
+[ ] Endpoint: /api/cart/update
+[ ] Validación de mesa + sesión
+[ ] Persistencia local (localStorage)
+
+✔ IA Mesa (Mejoras de días 21 y 26)
+
+[ ] Whisper para audio → texto
+[ ] GPT para intención del cliente
+pedir info
+agregar platos
+confirmar pedido
+cancelar
+modificar
+
+[ ] Lógica: IA actualiza carrito
+[ ] Lógica: IA genera sugerencias
+[ ] Registro de comportamiento cliente
+[ ] Respuestas en voz y texto
+
+✔ Pre-check de pedido (Mejora día 30)
+
+[ ] Validar: riesgo de pedido sin pagar
+[ ] Validar: mesa ocupada/no validada
+[ ] Validar: método de pago elegido
+[ ] Validar: stock real
+[ ] Requerir pago anticipado cuando corresponde
+[ ] Evitar pedidos falsos
+
+✔ Confirmación de Pedido Final
+
+[ ] Crear tabla orders
+[ ] Crear tabla order_items
+[ ] Endpoint /api/orders/create
+[ ] Notificar a KDS por Realtime (Supabase)
+[ ] Enviar resumen al cliente
+
+
+===== SECCIÓN 209 — 🚀 DÍA 13 — Modelo de PEDIDOS (orden + ítems) y “carro” por sesión =====
+
+
+🚀 DÍA 13 — Modelo de PEDIDOS (orden + ítems) y “carro” por sesión
+
+🎯 Objetivo del día
+
+Hoy vas a:
+
+1. Crear en Supabase el modelo completo para pedidos:
+
+orders (cabecera del pedido)
+order_items (platos dentro del pedido)
+
+2. Conectar el pedido con:
+
+restaurante
+mesa
+sesión de cliente (chat_sessions)
+
+3. Crear APIs básicas para:
+
+obtener o crear un “pedido borrador” para una sesión (carro).
+(sentar base) para que más adelante la IA pueda ir llenando ese pedido.
+
+> Hoy NO se cobra, NO se manda a cocina.
+Solo dejamos el andamiaje perfecto tipo “carrito” vinculado a la mesa.
+
+
+===== SECCIÓN 210 — 🟦 1. Crear tabla orders (cabecera de pedido) =====
+
+
+🟦 1. Crear tabla orders (cabecera de pedido)
+
+En Supabase → SQL Editor, ejecuta:
+
+create table if not exists public.orders (
+  id uuid primary key default gen_random_uuid(),
+
+  restaurant_id uuid not null references public.restaurants(id) on delete cascade,
+  table_id uuid not null references public.tables(id) on delete cascade,
+  session_id uuid references public.chat_sessions(id) on delete set null,
+
+  status text not null default 'draft',  
+  -- draft = borrador
+  -- pending_payment = el cliente ya confirmó, pero falta pago
+  -- paid = pagado
+  -- sent_to_kitchen = enviado a cocina
+  -- in_preparation = en preparación
+  -- served = servido
+  -- cancelled = cancelado
+
+  people_count int,                  -- opcional: cuántas personas en la mesa
+  notes text,                        -- notas generales del pedido
+
+  subtotal_clp int default 0,
+  discount_clp int default 0,
+  total_clp int default 0,
+
+  created_at timestamptz default now(),
+  updated_at timestamptz default now()
+);
+
+create index if not exists idx_orders_restaurant
+  on public.orders (restaurant_id);
+
+create index if not exists idx_orders_table
+  on public.orders (table_id);
+
+create index if not exists idx_orders_session
+  on public.orders (session_id);
+
+create index if not exists idx_orders_status
+  on public.orders (status, created_at);
+
+Con esto tienes una orden madre por mesa/sesión.
+
+
+
+===== SECCIÓN 211 — 🟩 2. Crear tabla order_items (líneas del pedido) =====
+
+
+🟩 2. Crear tabla order_items (líneas del pedido)
+
+Ahora los ítems (platos, bebidas, etc.):
+
+create table if not exists public.order_items (
+  id uuid primary key default gen_random_uuid(),
+
+  order_id uuid not null references public.orders(id) on delete cascade,
+  menu_item_id uuid not null references public.menu_items(id) on delete restrict,
+
+  quantity int not null default 1,
+  unit_price_clp int not null,
+  total_price_clp int not null,
+
+  notes text,                         -- "sin cebolla", "poco picante", etc.
+  created_at timestamptz default now(),
+  updated_at timestamptz default now()
+);
+
+create index if not exists idx_order_items_order
+  on public.order_items (order_id);
+
+create index if not exists idx_order_items_menu_item
+  on public.order_items (menu_item_id);
+
+🔍 Importante:
+
+unit_price_clp se copia desde menu_items.price_clp en el momento del pedido (por si luego suben precios).
+
+total_price_clp = unit_price_clp * quantity.
+
+No borramos menu_items fácilmente porque están referenciados por los pedidos (por eso on delete restrict).
+
+
+
+===== SECCIÓN 212 — 🟧 3. Decisión de diseño: ¿1 pedido por visita o varios? =====
+
+
+🟧 3. Decisión de diseño: ¿1 pedido por visita o varios?
+
+Para “MESA IA” vamos a usar este enfoque:
+Por sesión + mesa, en un momento dado, habrá 1 solo pedido en estado draft (tu “carro”).
+
+Cuando en el futuro el cliente confirme, ese pedido pasará a:
+pending_payment → luego paid
+y si se integra con cocina → sent_to_kitchen, etc.
+
+Esto te permite:
+
+que la IA y la interfaz sumen cosas sobre el mismo pedido,
+y no estar creando 10 borradores por cada cambio.
+
+
+===== SECCIÓN 213 — 🟩 4. Crear endpoint para obtener/crear el “pedido borrador” de una sesión =====
+
+
+🟩 4. Crear endpoint para obtener/crear el “pedido borrador” de una sesión
+
+4.1. Crear /api/orders/draft (POST)
+
+Crea archivo:
+
+src/app/api/orders/draft/route.ts
+
+Contenido:
+
+// src/app/api/orders/draft/route.ts
+import { NextResponse } from "next/server";
+import { supabaseServer } from "@/lib/supabaseServer";
+
+export async function POST(req: Request) {
+  try {
+    const body = await req.json();
+    const { session_id } = body;
+
+    if (!session_id) {
+      return NextResponse.json(
+        { error: "Missing session_id" },
+        { status: 400 }
+      );
+    }
+
+    // 1) Obtener la sesión y su mesa/restaurante
+    const { data: session, error: sessionError } = await supabaseServer
+      .from("chat_sessions")
+      .select("id, table_id, restaurant_id")
+      .eq("id", session_id)
+      .maybeSingle();
+
+    if (sessionError || !session) {
+      console.error("Session error:", sessionError);
+      return NextResponse.json(
+        { error: "Session not found" },
+        { status: 404 }
+      );
+    }
+
+    // 2) Buscar si ya hay un pedido borrador para esa mesa + sesión
+    const { data: existingOrders, error: existingError } = await supabaseServer
+      .from("orders")
+      .select("id, status, subtotal_clp, discount_clp, total_clp")
+      .eq("restaurant_id", session.restaurant_id)
+      .eq("table_id", session.table_id)
+      .eq("session_id", session.id)
+      .eq("status", "draft")
+      .order("created_at", { ascending: false })
+      .limit(1);
+
+    if (existingError) {
+      console.error("Existing order error:", existingError);
+      return NextResponse.json(
+        { error: "Error checking existing order" },
+        { status: 500 }
+      );
+    }
+
+    if (existingOrders && existingOrders.length > 0) {
+      return NextResponse.json({
+        order: existingOrders[0],
+        created: false,
+      });
+    }
+
+    // 3) Si no hay, crear uno nuevo
+    const { data: newOrder, error: insertError } = await supabaseServer
+      .from("orders")
+      .insert({
+        restaurant_id: session.restaurant_id,
+        table_id: session.table_id,
+        session_id: session.id,
+        status: "draft",
+      })
+      .select("id, status, subtotal_clp, discount_clp, total_clp")
+      .single();
+
+    if (insertError) {
+      console.error("Insert order error:", insertError);
+      return NextResponse.json(
+        { error: "Error creating draft order" },
+        { status: 500 }
+      );
+    }
+
+    return NextResponse.json({
+      order: newOrder,
+      created: true,
+    });
+  } catch (err) {
+    console.error("Draft order route error:", err);
+    return NextResponse.json(
+      { error: "Internal error" },
+      { status: 500 }
+    );
+  }
+}
+
+Esto te da un “carro” asociado a la sesión actual.
+
+
+===== SECCIÓN 214 — 🟩 5. Preparar endpoint para añadir ítems al pedido (base para IA futura) =====
+
+
+🟩 5. Preparar endpoint para añadir ítems al pedido (base para IA futura)
+
+Aunque aún no haremos la lógica completa de agregar desde la IA, vamos a dejar el endpoint listo:
+
+5.1. Crear /api/orders/add-item (POST)
+
+Crea archivo:
+
+src/app/api/orders/add-item/route.ts
+
+Contenido:
+
+// src/app/api/orders/add-item/route.ts
+import { NextResponse } from "next/server";
+import { supabaseServer } from "@/lib/supabaseServer";
+
+export async function POST(req: Request) {
+  try {
+    const body = await req.json();
+    const { order_id, menu_item_id, quantity, notes } = body;
+
+    if (!order_id || !menu_item_id) {
+      return NextResponse.json(
+        { error: "Missing order_id or menu_item_id" },
+        { status: 400 }
+      );
+    }
+
+    const qty = quantity && quantity > 0 ? quantity : 1;
+
+    // 1) Obtener el pedido
+    const { data: order, error: orderError } = await supabaseServer
+      .from("orders")
+      .select("id, restaurant_id, status, subtotal_clp, discount_clp, total_clp")
+      .eq("id", order_id)
+      .maybeSingle();
+
+    if (orderError || !order) {
+      console.error("Order error:", orderError);
+      return NextResponse.json(
+        { error: "Order not found" },
+        { status: 404 }
+      );
+    }
+
+    if (order.status !== "draft") {
+      return NextResponse.json(
+        { error: "Order is not in draft status" },
+        { status: 400 }
+      );
+    }
+
+    // 2) Obtener el ítem de menú y precio
+    const { data: menuItem, error: menuError } = await supabaseServer
+      .from("menu_items")
+      .select("id, restaurant_id, name, price_clp, stock_quantity, stock_status, is_available")
+      .eq("id", menu_item_id)
+      .maybeSingle();
+
+    if (menuError || !menuItem) {
+      console.error("Menu item error:", menuError);
+      return NextResponse.json(
+        { error: "Menu item not found" },
+        { status: 404 }
+      );
+    }
+
+    if (!menuItem.is_available || menuItem.stock_status === "soldout") {
+      return NextResponse.json(
+        { error: "Menu item not available" },
+        { status: 400 }
+      );
+    }
+
+    if (menuItem.restaurant_id !== order.restaurant_id) {
+      return NextResponse.json(
+        { error: "Menu item does not belong to the same restaurant" },
+        { status: 400 }
+      );
+    }
+
+    const unitPrice = menuItem.price_clp;
+    const totalPrice = unitPrice * qty;
+
+    // 3) Insertar el ítem en order_items
+    const { data: insertedItem, error: insertItemError } =
+      await supabaseServer
+        .from("order_items")
+        .insert({
+          order_id: order.id,
+          menu_item_id: menuItem.id,
+          quantity: qty,
+          unit_price_clp: unitPrice,
+          total_price_clp: totalPrice,
+          notes: notes?.toString().trim() || null,
+        })
+        .select("id, quantity, total_price_clp")
+        .single();
+
+    if (insertItemError) {
+      console.error("Insert order item error:", insertItemError);
+      return NextResponse.json(
+        { error: "Error adding item to order" },
+        { status: 500 }
+      );
+    }
+
+    // 4) Actualizar totales del pedido (simple: sumamos al subtotal)
+    const newSubtotal = (order.subtotal_clp || 0) + totalPrice;
+    const newTotal = newSubtotal - (order.discount_clp || 0);
+
+    const { error: updateOrderError } = await supabaseServer
+      .from("orders")
+      .update({
+        subtotal_clp: newSubtotal,
+        total_clp: newTotal,
+        updated_at: new Date().toISOString(),
+      })
+      .eq("id", order.id);
+
+    if (updateOrderError) {
+      console.error("Update order totals error:", updateOrderError);
+      // No hacemos rollback manual aquí, pero podrías mejorarlo más adelante
+    }
+
+    return NextResponse.json({
+      item: insertedItem,
+      new_subtotal_clp: newSubtotal,
+      new_total_clp: newTotal,
+    });
+  } catch (err) {
+    console.error("Add item route error:", err);
+    return NextResponse.json(
+      { error: "Internal error" },
+      { status: 500 }
+    );
+  }
+}
+
+> Más adelante, la IA podrá “llamar” indirectamente a esto, a través de tu backend, para armar el pedido guiado.
+Hoy solo lo dejamos listo.
+
+
+===== SECCIÓN 221 — 🟦 1. API para obtener el pedido borrador + ítems: /api/orders/current =====
+
+
+🟦 1. API para obtener el pedido borrador + ítems: /api/orders/current
+
+Esta ruta:
+
+recibe session_id
+busca el pedido en estado draft de esa sesión
+
+devuelve:
+
+cabecera del pedido
+
+líneas con:
+
+cantidad
+nombre del plato
+precio unitario
+total por línea
+
+1.1. Crear archivo
+
+Crea:
+
+src/app/api/orders/current/route.ts
+
+Contenido:
+
+// src/app/api/orders/current/route.ts
+import { NextResponse } from "next/server";
+import { supabaseServer } from "@/lib/supabaseServer";
+
+export async function POST(req: Request) {
+  try {
+    const body = await req.json();
+    const { session_id } = body;
+
+    if (!session_id) {
+      return NextResponse.json(
+        { error: "Missing session_id" },
+        { status: 400 }
+      );
+    }
+
+    // 1) Obtener la sesión
+    const { data: session, error: sessionError } = await supabaseServer
+      .from("chat_sessions")
+      .select("id, table_id, restaurant_id")
+      .eq("id", session_id)
+      .maybeSingle();
+
+    if (sessionError || !session) {
+      console.error("Session error:", sessionError);
+      return NextResponse.json(
+        { error: "Session not found" },
+        { status: 404 }
+      );
+    }
+
+    // 2) Buscar pedido borrador
+    const { data: orders, error: ordersError } = await supabaseServer
+      .from("orders")
+      .select("id, status, subtotal_clp, discount_clp, total_clp, created_at")
+      .eq("restaurant_id", session.restaurant_id)
+      .eq("table_id", session.table_id)
+      .eq("session_id", session.id)
+      .eq("status", "draft")
+      .order("created_at", { ascending: false })
+      .limit(1);
+
+    if (ordersError) {
+      console.error("Orders error:", ordersError);
+      return NextResponse.json(
+        { error: "Error fetching orders" },
+        { status: 500 }
+      );
+    }
+
+    if (!orders || orders.length === 0) {
+      // No hay pedido borrador aún
+      return NextResponse.json({
+        order: null,
+        items: [],
+      });
+    }
+
+    const order = orders[0];
+
+    // 3) Obtener ítems del pedido con datos del menú
+    const { data: orderItems, error: itemsError } = await supabaseServer
+      .from("order_items")
+      .select(
+        `
+        id,
+        quantity,
+        unit_price_clp,
+        total_price_clp,
+        notes,
+        menu_item:menu_items (
+          id,
+          name
+        )
+      `
+      )
+      .eq("order_id", order.id)
+      .order("created_at", { ascending: true });
+
+    if (itemsError) {
+      console.error("Order items error:", itemsError);
+      return NextResponse.json(
+        { error: "Error fetching order items" },
+        { status: 500 }
+      );
+    }
+
+    // 4) Normalizar respuesta
+    const items = (orderItems || []).map((row: any) => ({
+      id: row.id,
+      quantity: row.quantity,
+      unit_price_clp: row.unit_price_clp,
+      total_price_clp: row.total_price_clp,
+      notes: row.notes,
+      menu_item_id: row.menu_item?.id ?? null,
+      menu_item_name: row.menu_item?.name ?? "Ítem de menú",
+    }));
+
+    return NextResponse.json({
+      order,
+      items,
+    });
+  } catch (err) {
+    console.error("Current order route error:", err);
+    return NextResponse.json(
+      { error: "Internal error" },
+      { status: 500 }
+    );
+  }
+}
+
+Con esto ya puedes, desde el front, pedir:
+
+> “Dame el pedido borrador de esta sesión + sus ítems”
+
+
+===== SECCIÓN 228 — 🚀 DÍA 15 — Conectar el “cerebro IA” con el carrito usando ACCIONES estructuradas (sin confirmar pedido todavía) =====
+
+
+🚀 DÍA 15 — Conectar el “cerebro IA” con el carrito usando ACCIONES estructuradas (sin confirmar pedido todavía)
+
+🎯 Objetivo del día
+
+Hoy vas a:
+
+1. Diseñar un lenguaje de acciones para que la IA diga:
+
+> “Sugiero agregar X plato, cantidad Y, con estas notas…”
+
+2. Instruir a la IA (vía mesaAiPrompt) para que, cuando detecte que el cliente QUIERE pedir, incluya ese plan en un bloque JSON estructurado.
+
+3. Modificar /api/chat/ai para:
+
+separar la respuesta al cliente del bloque de acciones,
+analizar esas acciones,
+mapearlas contra tu menú real (menu_items) y devolver algo limpio como:
+
+{
+  "type": "suggest_add_item",
+  "menu_item_id": "....",
+  "menu_item_name": "Lomo vetado",
+  "quantity": 2,
+  "notes": "Poco hecho"
+}
+
+
+4. Devolver al frontend tanto:
+
+la respuesta de IA (texto)
+como la lista de acciones sugeridas.
+
+👉 HOY solo diseñamos el canal IA → carrito (acciones).
+En los próximos días haremos la UI que diga “Agregar al pedido” y llame a /api/orders/add-item.
+
+
+===== SECCIÓN 237 — 🚀 DÍA 16 — Botones “Agregar al pedido” desde las sugerencias de la IA =====
+
+
+🚀 DÍA 16 — Botones “Agregar al pedido” desde las sugerencias de la IA
+
+🎯 Objetivo del día
+
+Hoy vas a:
+
+1. Hacer que el frontend lea las actions que devuelve /api/chat/ai.
+2. Mostrar esas acciones como sugerencias bajo la respuesta de la IA, con botones de “Agregar al pedido”.
+3. Al hacer clic:
+
+llamar a /api/orders/draft para obtener/crear el carrito,
+llamar a /api/orders/add-item para agregar el plato,
+notificar al componente de carrito (OrderSummaryClient) para que se refresque.
+
+Nada se manda aún a cocina ni se cobra:
+
+> solo armas el pedido borrador desde las sugerencias de la IA.
+
+
+===== SECCIÓN 240 — 🟩 3. Función para “Agregar al pedido” cuando el cliente acepta la sugerencia =====
+
+
+🟩 3. Función para “Agregar al pedido” cuando el cliente acepta la sugerencia
+
+Vamos a añadir una función handleAddSuggestedItem dentro del componente ChatBoxClient.
+
+Debajo de const handleSend = async ... agrega:
+
+const handleAddSuggestedItem = async (
+    messageId: string,
+    action: SuggestedActionUI
+  ) => {
+    setError(null);
+    setActionFeedback(null);
+
+    if (!sessionId) {
+      setError(
+        "No se pudo identificar tu sesión. Recarga la página e inténtalo de nuevo."
+      );
+      return;
+    }
+
+    if (!action.menu_item_id) {
+      setError(
+        "Lo siento, no puedo vincular este plato al menú del restaurante. Informa esto al personal."
+      );
+      return;
+    }
+
+    setPendingActionId(`${messageId}-${action.menu_item_id}`);
+
+    try {
+      // 1) Obtener/crear pedido borrador
+      const draftRes = await fetch("/api/orders/draft", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ session_id: sessionId }),
+      });
+
+      if (!draftRes.ok) {
+        console.error("Error /api/orders/draft:", await draftRes.text());
+        setError("No se pudo preparar tu pedido. Intenta nuevamente.");
+        setPendingActionId(null);
+        return;
+      }
+
+      const draftJson = await draftRes.json();
+      const order = draftJson.order;
+      if (!order || !order.id) {
+        setError("No se pudo obtener tu pedido activo.");
+        setPendingActionId(null);
+        return;
+      }
+
+      // 2) Agregar ítem al pedido
+      const addItemRes = await fetch("/api/orders/add-item", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          order_id: order.id,
+          menu_item_id: action.menu_item_id,
+          quantity: action.quantity,
+          notes: action.notes,
+        }),
+      });
+
+      if (!addItemRes.ok) {
+        console.error("Error /api/orders/add-item:", await addItemRes.text());
+        setError(
+          "No se pudo agregar este plato al pedido. Infórmalo al personal si persiste."
+        );
+        setPendingActionId(null);
+        return;
+      }
+
+      const addItemJson = await addItemRes.json();
+      console.log("Item agregado:", addItemJson);
+
+      // 3) Notificar al carrito para que se refresque
+      if (typeof window !== "undefined") {
+        window.dispatchEvent(new CustomEvent("mesaia-order-updated"));
+      }
+
+      setActionFeedback(
+        `Se agregó "${action.menu_item_name}" a tu pedido.`
+      );
+    } catch (err) {
+      console.error(err);
+      setError(
+        "Ocurrió un error al agregar este plato. Intenta nuevamente."
+      );
+    } finally {
+      setPendingActionId(null);
+    }
+  };
+
+
+
+===== SECCIÓN 242 — 🟩 5. Hacer que el carrito se refresque cuando cambien los pedidos =====
+
+
+🟩 5. Hacer que el carrito se refresque cuando cambien los pedidos
+
+Ya en el ChatBoxClient estás lanzando un evento:
+
+window.dispatchEvent(new CustomEvent("mesaia-order-updated"));
+
+Ahora vamos a hacer que OrderSummaryClient escuche ese evento y recargue el pedido.
+
+5.1. Refactor en OrderSummaryClient para poder recargar a demanda
+
+Abre:
+
+src/components/OrderSummaryClient.tsx
+
+Ahora mismo tienes algo como:
+
+// useEffect para cargar sessionId
+// useEffect para cargar pedido cuando hay sessionId
+
+Vamos a:
+
+1. Crear una función loadOrder(sessionId) dentro del componente.
+2. Llamarla desde el useEffect inicial.
+3. Añadir un listener del evento mesaia-order-updated que la llame.
+
+Reemplaza el cuerpo del componente por algo así (respetando tu JSX actual):
+
+export default function OrderSummaryClient({
+  tableId,
+}: {
+  tableId: string;
+}) {
+  const [sessionId, setSessionId] = useState<string | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [order, setOrder] = useState<Order | null>(null);
+  const [items, setItems] = useState<OrderItem[]>([]);
+  const [error, setError] = useState<string | null>(null);
+
+  const loadOrder = async (session: string) => {
+    setLoading(true);
+    setError(null);
+
+    try {
+      const res = await fetch("/api/orders/current", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ session_id: session }),
+      });
+
+      if (!res.ok) {
+        console.error("Error en /api/orders/current:", await res.text());
+        setError("No se pudo obtener el resumen de tu pedido.");
+        setLoading(false);
+        return;
+      }
+
+      const json = await res.json();
+      setOrder(json.order);
+      setItems(json.items || []);
+    } catch (err) {
+      console.error(err);
+      setError("Ocurrió un error al cargar tu pedido.");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  // Leer session_id desde localStorage
+  useEffect(() => {
+    const key = `mesaia_session_${tableId}`;
+    if (typeof window !== "undefined") {
+      const stored = window.localStorage.getItem(key);
+      if (stored) {
+        setSessionId(stored);
+        // Cargar inmediatamente
+        loadOrder(stored);
+      } else {
+        setLoading(false);
+      }
+    } else {
+      setLoading(false);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tableId]);
+
+  // Escuchar eventos de actualización del pedido
+  useEffect(() => {
+    if (!sessionId || typeof window === "undefined") return;
+
+    const handler = () => {
+      loadOrder(sessionId);
+    };
+
+    window.addEventListener("mesaia-order-updated", handler);
+    return () => {
+      window.removeEventListener("mesaia-order-updated", handler);
+    };
+  }, [sessionId]);
+
+El resto del JSX (render) lo puedes dejar igual que en el Día 14.
+
+
+===== SECCIÓN 247 — 🚀 DÍA 17 — Confirmar el pedido (de draft → pending_payment) con control y seguridad básica =====
+
+
+🚀 DÍA 17 — Confirmar el pedido (de draft → pending_payment) con control y seguridad básica
+
+🎯 Objetivo del día
+
+Hoy vas a:
+
+1. Extender la tabla orders para guardar:
+
+método de pago elegido (payment_method)
+momento de confirmación (confirmed_at)
+
+2. Crear un endpoint /api/orders/confirm que:
+
+tome la sesión del cliente,
+
+busque el pedido en draft,
+valide que tenga ítems,
+lo pase a pending_payment,
+registre método de pago (por ahora solo “caja” o “online”).
+
+3. Modificar el front de la mesa para:
+
+mostrar un botón “Confirmar pedido” en el carrito,
+bloquear la confirmación doble,
+informar al cliente que el pedido ya quedó definido.
+
+> Importante:
+Hoy todavía no cobramos ni mandamos a cocina, solo dejamos el pedido en estado “confirmado, listo para pagar”.
+
+
+===== SECCIÓN 250 — 🟩 3. Añadir botón “Confirmar pedido” en el carrito (OrderSummaryClient) =====
+
+
+🟩 3. Añadir botón “Confirmar pedido” en el carrito (OrderSummaryClient)
+
+Vamos a:
+
+mostrar un bloque al final del carrito cuando:
+
+hay pedido
+tiene ítems
+status === "draft"
+
+al hacer clic:
+
+llamar a /api/orders/confirm
+actualizar el carrito
+avisar al usuario
+
+lanzar un evento para que, en el futuro, otros componentes sepan que el pedido está “bloqueado”.
+3.1. Extender estado en OrderSummaryClient
+
+Abre:
+
+src/components/OrderSummaryClient.tsx
+
+Agrega estos estados:
+
+const [confirming, setConfirming] = useState(false);
+const [confirmFeedback, setConfirmFeedback] = useState<string | null>(null);
+
+3.2. Función handleConfirmOrder
+
+Dentro del componente, después de loadOrder, agrega:
+
+const handleConfirmOrder = async (paymentMethod: "cashier" | "online") => {
+    if (!sessionId || !order || !items.length) return;
+
+    setConfirming(true);
+    setConfirmFeedback(null);
+    setError(null);
+
+    try {
+      const res = await fetch("/api/orders/confirm", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          session_id: sessionId,
+          payment_method: paymentMethod,
+        }),
+      });
+
+      if (!res.ok) {
+        console.error("Error /api/orders/confirm:", await res.text());
+        setError(
+          "No se pudo confirmar tu pedido. Intenta nuevamente o avisa al personal."
+        );
+        setConfirming(false);
+        return;
+      }
+
+      const json = await res.json();
+      const updatedOrder = json.order;
+
+      setOrder(updatedOrder);
+      setConfirmFeedback(
+        paymentMethod === "online"
+          ? "Tu pedido fue confirmado. Ahora puedes continuar con el pago en línea."
+          : "Tu pedido fue confirmado. Informa en caja que pagarás este pedido."
+      );
+
+      // Avisar al resto del sistema que el pedido ya no está en draft
+      if (typeof window !== "undefined") {
+        window.dispatchEvent(new CustomEvent("mesaia-order-confirmed"));
+      }
+    } catch (err) {
+      console.error(err);
+      setError(
+        "Ocurrió un error al confirmar tu pedido. Intenta nuevamente."
+      );
+    } finally {
+      setConfirming(false);
+    }
+  };
+
+3.3. Añadir bloque de confirmación en el JSX
+
+En el render, dentro del bloque donde ya tienes los totales (cuando hay order && items.length > 0), agrega al final algo como:
+
+{!loading && !error && order && items.length > 0 && (
+        <div className="space-y-3 text-sm">
+          {/* ... lista de ítems y totales que ya tenías ... */}
+
+          <div className="border-t border-slate-800 pt-3 space-y-2 text-xs">
+            {order.status === "draft" && (
+              <>
+                <p className="text-slate-300">
+                  Si estás conforme con tu pedido, puedes confirmarlo. Luego no
+                  podrás modificarlo desde esta mesa.
+                </p>
+                <div className="flex flex-col md:flex-row gap-2">
+                  <button
+                    type="button"
+                    disabled={confirming}
+                    onClick={() => handleConfirmOrder("cashier")}
+                    className="flex-1 px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs disabled:opacity-50"
+                  >
+                    {confirming
+                      ? "Confirmando pedido..."
+                      : "Confirmar pedido y pagar en caja"}
+                  </button>
+                  <button
+                    type="button"
+                    disabled={confirming}
+                    onClick={() => handleConfirmOrder("online")}
+                    className="flex-1 px-3 py-2 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-xs disabled:opacity-50"
+                  >
+                    {confirming
+                      ? "Confirmando pedido..."
+                      : "Confirmar pedido y pagar en línea"}
+                  </button>
+                </div>
+                <p className="text-[10px] text-slate-500">
+                  Ningún cobro se realiza todavía. Solo se deja tu pedido
+                  confirmado para que el restaurante lo procese y se registre el
+                  método de pago que prefieres.
+                </p>
+              </>
+            )}
+
+            {order.status !== "draft" && (
+              <p className="text-[11px] text-emerald-400">
+                Tu pedido está confirmado ({order.status}). Si necesitas cambiar
+                algo, avisa al personal del restaurante.
+              </p>
+            )}
+
+            {confirmFeedback && (
+              <p className="text-[11px] text-emerald-300">
+                {confirmFeedback}
+              </p>
+            )}
+          </div>
+        </div>
+      )}
+
+Con esto:
+
+si el pedido está en draft → aparecen botones de confirmación.
+si ya no está en draft → se muestra un mensaje de que ya está confirmado.
+
+
+===== SECCIÓN 256 — 🚀 DÍA 18 — Preparar integración de pago online (Flow.cl) para pedidos pending_payment =====
+
+
+🚀 DÍA 18 — Preparar integración de pago online (Flow.cl) para pedidos pending_payment
+
+🎯 Objetivo del día
+
+Hoy vas a:
+
+1. Ajustar el modelo de orders para soportar pagos online:
+
+payment_provider
+payment_status
+payment_url (enlace de Flow)
+payment_external_id (id de Flow)
+
+2. Crear endpoint /api/payments/flow/create que:
+
+reciba un order_id,
+valide que esté pending_payment y con payment_method = 'online',
+genere un “link de pago” simulado (ahora) y deje listo para usar Flow real.
+
+3. Preparar el flujo en el frontend:
+
+desde el carrito, si el cliente eligió “pagar en línea”, mostrar un botón “Ir a pagar”,
+abrir en nueva pestaña la URL de pago.
+
+4. Dejar preparado el manejo de payment_status para cuando Flow confirme el pago (lo veremos más adelante).
+
+
+===== SECCIÓN 271 — 🟫 6. Integración con KDS y cocina =====
+
+
+🟫 6. Integración con KDS y cocina
+
+Cuando cocina marca un pedido como:
+
+listo
+cancelado
+modificado
+
+El sistema revisa si debe:
+
+reasignar stock
+devolver stock si se canceló
+descontar extra si el plato tiene variantes
+
+Esto evita errores contables.
+
+
+===== SECCIÓN 278 — 🚀 DÍA 19 — Webhook de pago y actualización del pedido (payment_status → paid / failed) =====
+
+
+🚀 DÍA 19 — Webhook de pago y actualización del pedido (payment_status → paid / failed)
+
+🎯 Objetivo del día
+
+Hoy vas a:
+
+1. Crear un endpoint tipo webhook:
+/api/payments/flow/webhook
+que pueda recibir una notificación de pago.
+
+2. Modelar el flujo:
+
+processing → paid
+processing → failed / cancelled
+
+3. Proteger mínimamente el webhook:
+
+secret/token compartido (simple pero útil).
+
+4. Preparar la lógica para que el pedido pueda pasar a:
+
+status = 'paid'
+e incluso opcionalmente status = 'sent_to_kitchen' (lo dejaremos comentado como opción).
+
+> Hoy el webhook será aún simulado, pero la estructura es la correcta para cuando uses Flow real.
+
+
+===== SECCIÓN 280 — 🟩 2. Definir posibles estados de pago y pedido =====
+
+
+🟩 2. Definir posibles estados de pago y pedido
+
+Vamos a usar esta convención:
+
+Campo payment_status (en orders)
+"unpaid" → pedido confirmado, pero aún no se ha iniciado pago.
+"processing" → link de pago generado, esperando respuesta de Flow.
+"paid" → Flow confirmó el pago.
+"failed" → pago rechazado/error.
+"cancelled" → cliente canceló o pago expirado.
+
+Campo status (en orders)
+
+"draft" → carrito editable.
+"pending_payment" → pedido confirmado pero no pagado aún.
+"paid" → pagado (listo para cocina / consumo).
+"sent_to_kitchen" → opcional más adelante.
+"in_preparation", "served", etc. → los podrás usar después.
+
+Hoy lo que vamos a hacer es:
+
+cuando el webhook diga “pago OK” →
+payment_status = 'paid'
+status = 'paid'
+
+cuando diga “pago fallido/cancelado” →
+payment_status = 'failed' o 'cancelled'
+status puede mantenerse en "pending_payment" (para que el local decida si reintenta).
+
+
+===== SECCIÓN 287 — 🚀 DÍA 20 — Primer panel del restaurante: ver pedidos por mesa y estado =====
+
+
+🚀 DÍA 20 — Primer panel del restaurante: ver pedidos por mesa y estado
+
+🎯 Objetivo del día
+
+Hoy vas a:
+
+1. Crear una página tipo panel para el restaurante (modo súper simple, sin auth todavía).
+
+2. Mostrar los pedidos por:
+
+mesa
+estado (pending_payment, paid, etc.)
+hora
+total
+
+3. Dejar lista la base para que mañana puedas:
+
+marcar “en preparación”, “servido”, etc.
+filtrar solo pagados para cocina.
+
+> Hoy es versión Admin / Owner básica: que el dueño entra a una URL y ve qué está pasando en su local.
+
+
+===== SECCIÓN 289 — 🟩 2. Obtener los pedidos de un restaurante desde el servidor =====
+
+
+🟩 2. Obtener los pedidos de un restaurante desde el servidor
+
+La idea:
+
+Desde page.tsx del panel:
+
+Leer restaurantId de la URL.
+
+Cargar:
+
+datos del restaurante
+sus mesas
+
+sus pedidos recientes con:
+
+mesa
+total
+estado del pedido (status)
+estado de pago (payment_status)
+método de pago
+fecha/hora
+
+2.1. Crear página del panel
+
+Crea el archivo:
+
+src/app/admin/[restaurantId]/page.tsx
+
+Contenido:
+
+// src/app/admin/[restaurantId]/page.tsx
+import { supabaseServer } from "@/lib/supabaseServer";
+import Link from "next/link";
+
+type AdminPageProps = {
+  params: {
+    restaurantId: string;
+  };
+};
+
+export default async function AdminRestaurantPage({ params }: AdminPageProps) {
+  const restaurantId = params.restaurantId;
+
+  // 1) Obtener restaurante
+  const { data: restaurant, error: restaurantError } = await supabaseServer
+    .from("restaurants")
+    .select("id, name")
+    .eq("id", restaurantId)
+    .maybeSingle();
+
+  if (restaurantError || !restaurant) {
+    return (
+      <div className="min-h-screen bg-slate-950 text-slate-50 flex items-center justify-center">
+        <p className="text-sm">
+          No se encontró el restaurante solicitado. Verifica el enlace.
+        </p>
+      </div>
+    );
+  }
+
+  // 2) Obtener mesas
+  const { data: tables, error: tablesError } = await supabaseServer
+    .from("tables")
+    .select("id, code, name")
+    .eq("restaurant_id", restaurant.id)
+    .order("code", { ascending: true });
+
+  if (tablesError) {
+    console.error("Error loading tables:", tablesError);
+  }
+
+  const tableMap = new Map<string, { id: string; code: string; name: string | null }>();
+  (tables || []).forEach((t) => {
+    tableMap.set(t.id, t);
+  });
+
+  // 3) Obtener pedidos recientes (ej: últimos 2 días)
+  const fromDate = new Date();
+  fromDate.setDate(fromDate.getDate() - 2);
+
+  const { data: orders, error: ordersError } = await supabaseServer
+    .from("orders")
+    .select(
+      `
+      id,
+      table_id,
+      status,
+      subtotal_clp,
+      discount_clp,
+      total_clp,
+      payment_method,
+      payment_provider,
+      payment_status,
+      created_at,
+      confirmed_at
+    `
+    )
+    .eq("restaurant_id", restaurant.id)
+    .gte("created_at", fromDate.toISOString())
+    .order("created_at", { ascending: false });
+
+  if (ordersError) {
+    console.error("Error loading orders:", ordersError);
+  }
+
+  // 4) Agrupar pedidos por estado (para vista rápida)
+  const grouped: Record<string, typeof orders> = {
+    draft: [],
+    pending_payment: [],
+    paid: [],
+    sent_to_kitchen: [],
+    in_preparation: [],
+    served: [],
+    cancelled: [],
+    other: [],
+  };
+
+  (orders || []).forEach((order) => {
+    const s = order.status as keyof typeof grouped;
+    if (grouped[s]) {
+      grouped[s].push(order);
+    } else {
+      grouped.other.push(order);
+    }
+  });
+
+  const formatMoney = (value: number | null | undefined) =>
+    typeof value === "number"
+      ? `$${value.toLocaleString("es-CL")}`
+      : "$0";
+
+  const formatDateTime = (iso?: string | null) => {
+    if (!iso) return "-";
+    const d = new Date(iso);
+    return d.toLocaleString("es-CL", {
+      dateStyle: "short",
+      timeStyle: "short",
+    });
+  };
+
+  const statusLabels: Record<string, string> = {
+    draft: "Borrador",
+    pending_payment: "Pendiente de pago",
+    paid: "Pagado",
+    sent_to_kitchen: "Enviado a cocina",
+    in_preparation: "En preparación",
+    served: "Servido",
+    cancelled: "Cancelado",
+    other: "Otros",
+  };
+
+  const statusOrder: string[] = [
+    "pending_payment",
+    "paid",
+    "in_preparation",
+    "sent_to_kitchen",
+    "served",
+    "draft",
+    "cancelled",
+    "other",
+  ];
+
+  return (
+    <div className="min-h-screen bg-slate-950 text-slate-50">
+      <header className="border-b border-slate-800 px-4 py-3 flex items-center justify-between">
+        <div>
+          <h1 className="text-lg font-semibold">
+            Panel MESA IA — {restaurant.name}
+          </h1>
+          <p className="text-xs text-slate-400">
+            Vista interna para el restaurante: pedidos por mesa, estado de pago
+            y totales.
+          </p>
+        </div>
+        <div className="text-right text-[11px] text-slate-400">
+          <p>Últimas 48 horas de actividad.</p>
+        </div>
+      </header>
+
+      <main className="p-4 space-y-6">
+        {/* Resumen por estado */}
+        <section>
+          <h2 className="text-sm font-semibold mb-2">
+            Resumen rápido por estado
+          </h2>
+          <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-6 gap-3">
+            {statusOrder.map((key) => {
+              const list = grouped[key] || [];
+              if (list.length === 0) return null;
+              return (
+                <div
+                  key={key}
+                  className="bg-slate-900/70 border border-slate-800 rounded-2xl p-3 text-xs"
+                >
+                  <p className="font-semibold mb-1">{statusLabels[key]}</p>
+                  <p className="text-slate-300">
+                    Pedidos: <span className="font-mono">{list.length}</span>
+                  </p>
+                  <p className="text-slate-400 mt-1">
+                    Total aprox:{" "}
+                    <span className="font-mono">
+                      $
+                      {list
+                        .reduce(
+                          (acc, o) => acc + (o.total_clp || 0),
+                          0
+                        )
+                        .toLocaleString("es-CL")}
+                    </span>
+                  </p>
+                </div>
+              );
+            })}
+          </div>
+        </section>
+
+        {/* Listado de pedidos por estado */}
+        <section>
+          <h2 className="text-sm font-semibold mb-2">
+            Pedidos recientes por estado
+          </h2>
+
+          {statusOrder.map((key) => {
+            const list = grouped[key] || [];
+            if (list.length === 0) return null;
+
+            return (
+              <div key={key} className="mb-4">
+                <h3 className="text-xs font-semibold text-slate-300 mb-1">
+                  {statusLabels[key]}
+                </h3>
+                <div className="bg-slate-900/70 border border-slate-800 rounded-2xl overflow-hidden">
+                  <table className="w-full text-[11px]">
+                    <thead className="bg-slate-900/80 text-slate-300">
+                      <tr>
+                        <th className="text-left px-2 py-2">Mesa</th>
+                        <th className="text-left px-2 py-2">Pedido</th>
+                        <th className="text-left px-2 py-2">Pago</th>
+                        <th className="text-right px-2 py-2">Total</th>
+                        <th className="text-left px-2 py-2">Creado</th>
+                        <th className="text-left px-2 py-2">Confirmado</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {list.map((order) => {
+                        const table = order.table_id
+                          ? tableMap.get(order.table_id)
+                          : null;
+                        const tableLabel =
+                          table?.name ||
+                          table?.code ||
+                          (order.table_id
+                            ? `Mesa ${order.table_id.slice(0, 4)}`
+                            : "Sin mesa");
+
+                        return (
+                          <tr
+                            key={order.id}
+                            className="border-t border-slate-800 hover:bg-slate-800/60"
+                          >
+                            <td className="px-2 py-1">{tableLabel}</td>
+                            <td className="px-2 py-1 text-slate-200">
+                              {order.id.slice(0, 8)}…
+                            </td>
+                            <td className="px-2 py-1">
+                              <div className="flex flex-col">
+                                <span className="capitalize text-slate-200">
+                                  {order.payment_method === "online"
+                                    ? "Online"
+                                    : order.payment_method === "cashier"
+                                    ? "Caja"
+                                    : "No definido"}
+                                </span>
+                                <span className="text-[10px] text-slate-400">
+                                  Estado pago:{" "}
+                                  {order.payment_status || "unpaid"}
+                                </span>
+                              </div>
+                            </td>
+                            <td className="px-2 py-1 text-right font-mono">
+                              {formatMoney(order.total_clp)}
+                            </td>
+                            <td className="px-2 py-1 text-slate-300">
+                              {formatDateTime(order.created_at)}
+                            </td>
+                            <td className="px-2 py-1 text-slate-300">
+                              {formatDateTime(order.confirmed_at)}
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            );
+          })}
+        </section>
+
+        {/* Futuro: link a vista de cocina o detalle de pedido */}
+        <section className="text-[11px] text-slate-500 border-t border-slate-800 pt-3">
+          <p>
+            Esta es una vista inicial. Más adelante podrás ver el detalle de los
+            platos de cada pedido, cambiar estados (en preparación, servido) y
+            filtrar solo pedidos pagados para cocina.
+          </p>
+        </section>
+      </main>
+    </div>
+  );
+}
+
+Con esto ya tienes:
+
+panel full SSR (lado servidor)
+resumen de pedidos por estado
+lista detallada por mesa / hora / pago.
+
+
+===== SECCIÓN 295 — 🚀 DÍA 21 — Vista DETALLE de pedido + cambio básico de estado (modo restaurante) =====
+
+
+🚀 DÍA 21 — Vista DETALLE de pedido + cambio básico de estado (modo restaurante)
+
+🎯 Objetivo del día
+
+Hoy vas a:
+
+1. Crear una página de detalle de pedido para el panel /admin.
+
+2. Mostrar claramente:
+
+mesa, estado del pedido, estado de pago
+totales
+PLATOS, cantidades, notas, subtotales
+
+3. Añadir botones simples de cambio de estado pensados para cocina/salón:
+
+paid → sent_to_kitchen → in_preparation → served → cancelled (opcional).
+
+Con esto, el restaurante ya puede usar MESA IA operativamente.
+
+
+===== SECCIÓN 296 — 🟦 1. Crear página de DETALLE de pedido =====
+
+
+🟦 1. Crear página de DETALLE de pedido
+
+Ruta:
+
+/admin/[restaurantId]/orders/[orderId]
+
+1.1. Archivo
+
+Crea:
+
+src/app/admin/[restaurantId]/orders/[orderId]/page.tsx
+
+Contenido:
+
+// src/app/admin/[restaurantId]/orders/[orderId]/page.tsx
+import { supabaseServer } from "@/lib/supabaseServer";
+import Link from "next/link";
+import OrderStatusControlsClient from "@/components/OrderStatusControlsClient";
+
+type OrderDetailPageProps = {
+  params: {
+    restaurantId: string;
+    orderId: string;
+  };
+};
+
+export default async function OrderDetailPage({
+  params,
+}: OrderDetailPageProps) {
+  const { restaurantId, orderId } = params;
+
+  // 1) Restaurante
+  const { data: restaurant, error: restaurantError } = await supabaseServer
+    .from("restaurants")
+    .select("id, name")
+    .eq("id", restaurantId)
+    .maybeSingle();
+
+  if (restaurantError || !restaurant) {
+    return (
+      <div className="min-h-screen bg-slate-950 text-slate-50 flex items-center justify-center">
+        <p className="text-sm">
+          No se encontró el restaurante solicitado. Verifica el enlace.
+        </p>
+      </div>
+    );
+  }
+
+  // 2) Pedido + mesa + ítems
+  const { data: order, error: orderError } = await supabaseServer
+    .from("orders")
+    .select(
+      `
+      id,
+      restaurant_id,
+      table_id,
+      status,
+      subtotal_clp,
+      discount_clp,
+      total_clp,
+      payment_method,
+      payment_provider,
+      payment_status,
+      created_at,
+      confirmed_at,
+      table:tables (
+        id,
+        code,
+        name
+      ),
+      order_items:order_items (
+        id,
+        quantity,
+        unit_price_clp,
+        total_price_clp,
+        notes,
+        menu_item:menu_items (
+          id,
+          name,
+          category,
+          sku
+        )
+      )
+    `
+    )
+    .eq("id", orderId)
+    .eq("restaurant_id", restaurant.id)
+    .maybeSingle();
+
+  if (orderError || !order) {
+    return (
+      <div className="min-h-screen bg-slate-950 text-slate-50 flex items-center justify-center">
+        <p className="text-sm">
+          No se encontró el pedido solicitado para este restaurante.
+        </p>
+      </div>
+    );
+  }
+
+  const formatMoney = (value: number | null | undefined) =>
+    typeof value === "number"
+      ? `$${value.toLocaleString("es-CL")}`
+      : "$0";
+
+  const formatDateTime = (iso?: string | null) => {
+    if (!iso) return "-";
+    const d = new Date(iso);
+    return d.toLocaleString("es-CL", {
+      dateStyle: "short",
+      timeStyle: "short",
+    });
+  };
+
+  const tableLabel =
+    order.table?.name ||
+    order.table?.code ||
+    (order.table_id ? `Mesa ${order.table_id.slice(0, 4)}` : "Sin mesa");
+
+  const statusLabels: Record<string, string> = {
+    draft: "Borrador",
+    pending_payment: "Pendiente de pago",
+    paid: "Pagado",
+    sent_to_kitchen: "Enviado a cocina",
+    in_preparation: "En preparación",
+    served: "Servido",
+    cancelled: "Cancelado",
+  };
+
+  const currentStatusLabel =
+    statusLabels[order.status as keyof typeof statusLabels] ||
+    order.status ||
+    "Desconocido";
+
+  const paymentMethodLabel =
+    order.payment_method === "online"
+      ? "Online"
+      : order.payment_method === "cashier"
+      ? "Caja"
+      : "No definido";
+
+  return (
+    <div className="min-h-screen bg-slate-950 text-slate-50">
+      {/* Header */}
+      <header className="border-b border-slate-800 px-4 py-3 flex items-center justify-between">
+        <div>
+          <p className="text-[11px] text-slate-400">
+            <Link
+              href={`/admin/${restaurant.id}`}
+              className="text-sky-400 hover:underline"
+            >
+              ← Volver al panel
+            </Link>
+          </p>
+          <h1 className="text-lg font-semibold mt-1">
+            Pedido {order.id.slice(0, 8)}… — {restaurant.name}
+          </h1>
+          <p className="text-xs text-slate-400">
+            Detalle completo del pedido (vista interna para el restaurante).
+          </p>
+        </div>
+      </header>
+
+      <main className="p-4 space-y-6">
+        {/* Info principal */}
+        <section className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div className="bg-slate-900/80 border border-slate-800 rounded-2xl p-3 text-xs space-y-1">
+            <p className="text-[11px] text-slate-400">Mesa</p>
+            <p className="text-sm font-semibold">{tableLabel}</p>
+
+            <p className="text-[11px] text-slate-400 mt-2">Estado del pedido</p>
+            <p className="text-sm font-semibold">
+              {currentStatusLabel}
+            </p>
+
+            <p className="text-[11px] text-slate-400 mt-2">Creado</p>
+            <p>{formatDateTime(order.created_at)}</p>
+
+            <p className="text-[11px] text-slate-400 mt-2">Confirmado</p>
+            <p>{formatDateTime(order.confirmed_at)}</p>
+          </div>
+
+          <div className="bg-slate-900/80 border border-slate-800 rounded-2xl p-3 text-xs space-y-1">
+            <p className="text-[11px] text-slate-400">Pago</p>
+            <p className="text-sm font-semibold">
+              Método: {paymentMethodLabel}
+            </p>
+            <p className="text-[11px] text-slate-400 mt-1">
+              Proveedor: {order.payment_provider || "N/A"}
+            </p>
+            <p className="text-[11px] text-slate-400 mt-1">
+              Estado de pago:{" "}
+              <span className="font-semibold">
+                {order.payment_status || "unpaid"}
+              </span>
+            </p>
+            <p className="text-[10px] text-slate-500 mt-2">
+              Si usas pago online, este estado se actualiza cuando la pasarela
+              confirma el resultado (webhook).
+            </p>
+          </div>
+
+          <div className="bg-slate-900/80 border border-slate-800 rounded-2xl p-3 text-xs space-y-1">
+            <p className="text-[11px] text-slate-400">Totales</p>
+            <p className="flex justify-between mt-1">
+              <span>Subtotal</span>
+              <span className="font-mono">
+                {formatMoney(order.subtotal_clp)}
+              </span>
+            </p>
+            <p className="flex justify-between">
+              <span>Descuento</span>
+              <span className="font-mono text-emerald-400">
+                {formatMoney(order.discount_clp)}
+              </span>
+            </p>
+            <p className="flex justify-between text-sm font-semibold mt-1">
+              <span>Total</span>
+              <span className="font-mono">
+                {formatMoney(order.total_clp)}
+              </span>
+            </p>
+
+            {/* Controles de estado (cliente) */}
+            <div className="mt-3 border-t border-slate-800 pt-2">
+              <OrderStatusControlsClient
+                orderId={order.id}
+                currentStatus={order.status}
+              />
+            </div>
+          </div>
+        </section>
+
+        {/* Ítems del pedido */}
+        <section>
+          <h2 className="text-sm font-semibold mb-2">Platos y productos</h2>
+          <div className="bg-slate-900/80 border border-slate-800 rounded-2xl overflow-hidden">
+            <table className="w-full text-[11px]">
+              <thead className="bg-slate-900/90 text-slate-300">
+                <tr>
+                  <th className="text-left px-2 py-2">Producto</th>
+                  <th className="text-right px-2 py-2">Cantidad</th>
+                  <th className="text-right px-2 py-2">Precio unitario</th>
+                  <th className="text-right px-2 py-2">Total</th>
+                  <th className="text-left px-2 py-2">Notas</th>
+                </tr>
+              </thead>
+              <tbody>
+                {order.order_items && order.order_items.length > 0 ? (
+                  order.order_items.map((item: any) => {
+                    const name =
+                      item.menu_item?.name || "Ítem de menú eliminado";
+                    return (
+                      <tr
+                        key={item.id}
+                        className="border-t border-slate-800 hover:bg-slate-800/60"
+                      >
+                        <td className="px-2 py-1 text-slate-200">{name}</td>
+                        <td className="px-2 py-1 text-right">
+                          {item.quantity}
+                        </td>
+                        <td className="px-2 py-1 text-right font-mono">
+                          {formatMoney(item.unit_price_clp)}
+                        </td>
+                        <td className="px-2 py-1 text-right font-mono">
+                          {formatMoney(item.total_price_clp)}
+                        </td>
+                        <td className="px-2 py-1 text-slate-300">
+                          {item.notes || "-"}
+                        </td>
+                      </tr>
+                    );
+                  })
+                ) : (
+                  <tr>
+                    <td
+                      colSpan={5}
+                      className="px-2 py-3 text-center text-slate-400"
+                    >
+                      Este pedido no tiene ítems registrados.
+                    </td>
+                  </tr>
+                )}
+              </tbody>
+            </table>
+          </div>
+          <p className="text-[10px] text-slate-500 mt-2">
+            Aquí verás exactamente qué pidió el cliente, en qué cantidad y con
+            qué notas. Esta vista es útil para cocina y para el área de caja.
+          </p>
+        </section>
+      </main>
+    </div>
+  );
+}
+
+Con esto ya tienes la vista detalle lista. Falta que el panel pueda llegar a ella y que los botones de estado funcionen.
+
+
+===== SECCIÓN 317 — 🚀 DÍA 22 — Vista “Cocina” en tiempo real (solo pedidos que hay que preparar) =====
+
+
+🚀 DÍA 22 — Vista “Cocina” en tiempo real (solo pedidos que hay que preparar)
+
+🎯 Objetivo del día
+
+Hoy vas a:
+
+1. Crear una API específica de cocina que devuelva solo:
+
+pedidos paid, sent_to_kitchen, in_preparation
+con sus platos/ítems
+
+2. Crear una página tipo tablero de cocina:
+/kitchen/[restaurantId]
+
+3. Hacer que se auto-actualice cada pocos segundos (sin recargar toda la app).
+
+4. Permitir a cocina cambiar el estado con botones simples:
+
+paid → sent_to_kitchen → in_preparation → served
+
+Con esto, el restaurante puede poner una pantalla en la cocina solo con esa URL y trabajar.
+
+
+===== SECCIÓN 325 — 🚀 DÍA 23 — Primer tablero de KPIs: ventas, pedidos y platos top =====
+
+
+🚀 DÍA 23 — Primer tablero de KPIs: ventas, pedidos y platos top
+
+🎯 Objetivo del día
+
+Hoy vas a:
+
+1. Crear una vista de analítica básica para el restaurante:
+
+ventas por día (últimos 7–30 días),
+cantidad de pedidos por día,
+platos más vendidos.
+
+2. Hacerlo como una página nueva en el panel admin:
+
+/admin/[restaurantId]/analytics
+
+3. Usar solo datos de pedidos pagados (status = 'paid') para que los números sean confiables.
+
+Esto es oro para vender el SaaS: el dueño verá de inmediato que MESA IA no solo toma pedidos, sino que le muestra información clave para ganar más dinero.
+
+
+===== SECCIÓN 338 — ⭐ 1.4. Tiempo desde “pedido” hasta “servido” =====
+
+
+⭐ 1.4. Tiempo desde “pedido” hasta “servido”
+
+Cálculo:
+
+Estado	Campo
+Hora pedido	created_at
+Hora servido	updated_at (estado served)
+
+Promedio:
+
+por día
+por plato
+por mesa
+
+Este KPI es oro: evalúa cocina, salón y tiempos muertos.
+
+
+
+
+===== SECCIÓN 368 — 🎙️ DÍA 26.1 — IA CONVERSACIONAL POR TEXTO Y AUDIO + PEDIDO REGISTRADO EN BACKGROUND =====
+
+
+🎙️ DÍA 26.1 — IA CONVERSACIONAL POR TEXTO Y AUDIO + PEDIDO REGISTRADO EN BACKGROUND
+
+🎯 Objetivo del día
+
+Que un cliente pueda:
+
+hablarle a la IA
+
+escribirle a la IA
+
+hacer preguntas sobre el menú
+
+agregar/modificar/quitar platos
+
+confirmar el pedido con la voz o con un botón
+
+y que todo quede registrado, estructurado y seguro en el sistema.
+
+
+Al terminar este día tendrás:
+
+1. Flujo de audio → texto (Whisper).
+
+
+2. Clasificación automática de intención (pregunta vs pedido).
+
+
+3. Carrito “pendiente” que se va armando en segundo plano.
+
+
+4. Confirmación explícita antes de enviar a cocina.
+
+
+5. Registro en customer_sessions y customer_behavior (del día 21).
+
+
+6. Garantía: nada llega a cocina sin confirmación clara.
+
+
+
+
+
+
+===== SECCIÓN 378 — 5️⃣ Paso final: convertir el carrito en order real (pedido a cocina) =====
+
+
+5️⃣ Paso final: convertir el carrito en order real (pedido a cocina)
+
+Cuando el cliente confirma (voz o botón), el backend:
+
+1. Valida que el pending_cart.status = "ready_to_confirm"
+
+
+2. Crea un order en la tabla orders:
+
+restaurant_id
+
+table_id
+
+session_id
+
+status = "pending_kitchen"
+
+channel = "mesa"
+
+
+
+3. Crea filas en order_items copiando pending_cart_items.
+
+
+4. Actualiza pending_cart.status = "confirmed".
+
+
+5. Envía el pedido al KDS (cocina) en tiempo real.
+
+
+6. IA responde al cliente:
+
+
+
+> “Listo, envié tu pedido a cocina.
+Te avisaré cuando esté casi listo.”
+
+
+
+Y en el KDS se ve como un pedido normal.
+
+
+
+
+===== SECCIÓN 424 — 🟩 7. Validar pedidos antes de cobrarlos =====
+
+
+🟩 7. Validar pedidos antes de cobrarlos
+
+Desde este día, cada vez que un restaurante publique su menú o active pedidos, tu sistema debe verificar:
+
+if (!subscription.active) {
+  return error("No tienes un plan activo para aceptar pedidos.");
+}
+
+Esto te protege de:
+
+restaurantes usando tu sistema gratis,
+
+evitando cargar tu servidor sin pagar.
+
+
+
+
+
+===== SECCIÓN 435 — 🟩 7. Validar pedidos antes de cobrarlos =====
+
+
+🟩 7. Validar pedidos antes de cobrarlos
+
+Desde este día, cada vez que un restaurante publique su menú o active pedidos, tu sistema debe verificar:
+
+if (!subscription.active) {
+  return error("No tienes un plan activo para aceptar pedidos.");
+}
+
+Esto te protege de:
+
+restaurantes usando tu sistema gratis,
+
+evitando cargar tu servidor sin pagar.
+
+
+
+
+
+===== SECCIÓN 438 — Buenísimo, vamos a dejar el Día 30 blindado contra pedidos falsos y gente que se va sin pagar, sin arruinar la experiencia del cliente. =====
+
+
+Buenísimo, vamos a dejar el Día 30 blindado contra pedidos falsos y gente que se va sin pagar, sin arruinar la experiencia del cliente.
+
+
+
+
+===== SECCIÓN 439 — 🛑 DÍA 30 — PRE-CHECK DE PEDIDO EN MESA, POLÍTICA DE PAGO Y ANTI “PIDEN Y NO PAGAN” =====
+
+
+🛑 DÍA 30 — PRE-CHECK DE PEDIDO EN MESA, POLÍTICA DE PAGO Y ANTI “PIDEN Y NO PAGAN”
+
+🎯 Objetivo del día
+
+Integrar en el flujo de Mesa IA una “capa de seguridad” entre:
+
+> Cliente confirma el pedido
+y
+Pedido llega a cocina
+
+
+
+para:
+
+1. Reducir al mínimo los pedidos ficticios.
+
+
+2. Evitar que gente haga pedidos grandes, no pague y se vaya.
+
+
+3. Permitir al restaurante definir dónde se exige pago previo y dónde no.
+
+
+4. Mantener una experiencia fluida para el cliente.
+
+
+
+Todo aprovechando lo ya creado en:
+
+Día 26 → carrito pendiente + confirmación.
+
+Pagos (Flow + máquina física).
+
+Sesiones de cliente (Día 21).
+
+
+
+
+
+===== SECCIÓN 467 — 🚀 DÍA 32 — Blindar pedidos y pagos (anti-fraude y “pedí pero no pagué”) =====
+
+
+🚀 DÍA 32 — Blindar pedidos y pagos (anti-fraude y “pedí pero no pagué”)
+
+🎯 Objetivo del día
+
+Hoy vas a:
+
+1. Definir reglas claras y estrictas para pedidos y pagos.
+
+
+2. Ajustar base de datos y backend para que:
+
+un pedido NO llegue a cocina si no está “autorizado”,
+
+solo los pedidos pagados entren a métricas e IA,
+
+puedas convivir con dos realidades:
+
+pago online (Flow),
+
+pago en caja con máquina física.
+
+
+
+
+3. Dejar todo listo para limpiar pedidos falsos/abandonados automáticamente.
+
+
+
+
+
+
+===== SECCIÓN 470 — 🟦 3. Backend: crear pedido en 2 etapas (borrador → pendiente de pago) =====
+
+
+🟦 3. Backend: crear pedido en 2 etapas (borrador → pendiente de pago)
+
+3.1. Endpoint /api/orders/create
+
+Objetivo:
+
+Crear un pedido solo como borrador, sin mandarlo a cocina ni flujos.
+
+
+Pseudo-código (simplificado):
+
+// src/app/api/orders/create/route.ts
+import { NextResponse } from "next/server";
+import { supabaseServer } from "@/lib/supabaseServer";
+
+export async function POST(req: Request) {
+  const supabase = supabaseServer();
+  const body = await req.json();
+  const { restaurant_slug, table_code, items } = body;
+
+  // 1) Buscar restaurante
+  const { data: restaurant } = await supabase
+    .from("restaurants")
+    .select("id, require_prepayment")
+    .eq("slug", restaurant_slug)
+    .maybeSingle();
+
+  if (!restaurant) {
+    return NextResponse.json({ error: "Restaurante no encontrado" }, { status: 404 });
+  }
+
+  // 2) Validar que existan los platos y precios
+  const menuIds = items.map((i: any) => i.menu_item_id);
+
+  const { data: menuItems } = await supabase
+    .from("menu_items")
+    .select("id, price_clp, available")
+    .in("id", menuIds)
+    .eq("restaurant_id", restaurant.id);
+
+  if (!menuItems || menuItems.length !== items.length) {
+    return NextResponse.json(
+      { error: "Algunos platos no existen o fueron eliminados" },
+      { status: 400 }
+    );
+  }
+
+  // 3) Calcular totales
+  let subtotal = 0;
+  const order_items_payload = items.map((i: any) => {
+    const mi = menuItems.find((m) => m.id === i.menu_item_id)!;
+    const lineTotal = mi.price_clp * i.quantity;
+    subtotal += lineTotal;
+    return {
+      menu_item_id: mi.id,
+      quantity: i.quantity,
+      unit_price_clp: mi.price_clp,
+      total_price_clp: lineTotal,
+    };
+  });
+
+  // 4) Crear pedido como draft
+  const { data: order, error: orderError } = await supabase
+    .from("orders")
+    .insert({
+      restaurant_id: restaurant.id,
+      table_code,
+      status: "draft",
+      payment_status: "unpaid",
+      payment_verified: false,
+      subtotal_clp: subtotal,
+      total_clp: subtotal, // luego puedes agregar propina, etc.
+    })
+    .select("id")
+    .maybeSingle();
+
+  if (orderError || !order) {
+    return NextResponse.json({ error: "No se pudo crear el pedido" }, { status: 500 });
+  }
+
+  // 5) Insertar items
+  const { error: itemsError } = await supabase
+    .from("order_items")
+    .insert(
+      order_items_payload.map((oi) => ({
+        ...oi,
+        order_id: order.id,
+      }))
+    );
+
+  if (itemsError) {
+    return NextResponse.json(
+      { error: "No se pudieron agregar los items" },
+      { status: 500 }
+    );
+  }
+
+  return NextResponse.json({
+    order_id: order.id,
+    require_prepayment: restaurant.require_prepayment,
+  });
+}
+
+👉 Nota: Solo creas draft. La lógica de pago viene en otro endpoint.
+
+
+
+
+===== SECCIÓN 471 — 🟩 4. Endpoint para “confirmar pedido” (pasar de draft → pending_payment) =====
+
+
+🟩 4. Endpoint para “confirmar pedido” (pasar de draft → pending_payment)
+
+Ruta: /api/orders/confirm
+
+// src/app/api/orders/confirm/route.ts
+import { NextResponse } from "next/server";
+import { supabaseServer } from "@/lib/supabaseServer";
+
+export async function POST(req: Request) {
+  const supabase = supabaseServer();
+  const body = await req.json();
+  const { order_id } = body;
+
+  // Buscar pedido
+  const { data: order } = await supabase
+    .from("orders")
+    .select("id, restaurant_id, status")
+    .eq("id", order_id)
+    .maybeSingle();
+
+  if (!order) {
+    return NextResponse.json({ error: "Pedido no encontrado" }, { status: 404 });
+  }
+
+  if (order.status !== "draft") {
+    return NextResponse.json(
+      { error: "Solo se pueden confirmar pedidos en borrador" },
+      { status: 400 }
+    );
+  }
+
+  // Buscar config del restaurante
+  const { data: restaurant } = await supabase
+    .from("restaurants")
+    .select("require_prepayment, allow_cash_at_end")
+    .eq("id", order.restaurant_id)
+    .maybeSingle();
+
+  if (!restaurant) {
+    return NextResponse.json(
+      { error: "Restaurante no encontrado" },
+      { status: 500 }
+    );
+  }
+
+  // Política: si require_prepayment = true → pasamos a pending_payment
+  // si es false y el restaurante usa solo pago en caja, podrías saltar directo a paid cuando el garzón lo confirme.
+  const newStatus = restaurant.require_prepayment ? "pending_payment" : "pending_payment";
+
+  await supabase
+    .from("orders")
+    .update({
+      status: newStatus,
+    })
+    .eq("id", order_id);
+
+  return NextResponse.json({
+    ok: true,
+    status: newStatus,
+    payment_mode: restaurant.require_prepayment ? "prepay" : "pay_later",
+  });
+}
+
+> A partir de aquí el flujo se separa:
+
+si es Flow → vas al pago online,
+
+si es caja → lo marca un cajero.
+
+
+
+
+
+
+
+===== SECCIÓN 473 — 🟩 6. Limpieza automática de pedidos no pagados (anti-spam / anti-troll) =====
+
+
+🟩 6. Limpieza automática de pedidos no pagados (anti-spam / anti-troll)
+
+Para evitar que te llenen de pedidos falsos:
+
+cualquier pedido que sigue en pending_payment más de auto_cancel_unpaid_minutes → se cancela.
+
+
+Tienes varias formas:
+
+6.1. Cron job externo / Edge Function Supabase
+
+Puedes crear una función SQL o un pequeño script (pseudocódigo):
+
+UPDATE orders
+SET status = 'cancelled'
+WHERE status = 'pending_payment'
+  AND created_at < now() - (auto_cancel_unpaid_minutes || ' minutes')::interval;
+
+O desde un script Node/cron:
+
+const { data: restaurants } = await supabase
+  .from("restaurants")
+  .select("id, auto_cancel_unpaid_minutes");
+
+for (const r of restaurants) {
+  const { error } = await supabase
+    .from("orders")
+    .update({ status: "cancelled" })
+    .eq("restaurant_id", r.id)
+    .eq("status", "pending_payment")
+    .lt(
+      "created_at",
+      new Date(Date.now() - r.auto_cancel_unpaid_minutes * 60 * 1000).toISOString()
+    );
+}
+
+Lo puedes ejecutar:
+
+una vez cada 5–10 minutos,
+
+usando un cron de Vercel, Supabase o incluso un server externo.
+
+
+
+
+
+===== SECCIÓN 499 — 3️⃣ Carrito offline: guardar localmente mientras se arma el pedido =====
+
+
+3️⃣ Carrito offline: guardar localmente mientras se arma el pedido
+
+Aunque el backend no responda por unos segundos, el cliente no puede perder lo que eligió.
+
+🔧 Paso 1: guardar carrito en localStorage (o IndexedDB)
+
+En la UI cliente (componente del carrito):
+
+Cada vez que se agrega o modifica un ítem, además de actualizar el estado en React, guardas:
+
+
+localStorage.setItem(`mesaia_cart_${sessionId}`, JSON.stringify(cart));
+
+Al cargar la página:
+
+revisas si hay un carrito previo:
+
+const saved = localStorage.getItem(`mesaia_cart_${sessionId}`);
+if (saved) setCart(JSON.parse(saved));
+
+
+
+Esto garantiza:
+
+Si se cae la página o hay un reload, el carrito sigue ahí.
+
+
+
+
+
+===== SECCIÓN 500 — 4️⃣ Manejo de “envío de pedido” con red inestable =====
+
+
+4️⃣ Manejo de “envío de pedido” con red inestable
+
+Este es el punto crítico:
+que el cliente no piense que mandó el pedido y en verdad no entró, o que se duplique.
+
+🔧 Paso 1: usar un “request id” único
+
+Cada vez que el cliente hace confirmar pedido (Día 26 / Día 30):
+
+generas un client_request_id = uuid()
+
+lo mandas junto con la confirmación al backend:
+
+
+{
+  "sessionId": "...",
+  "clientRequestId": "c2f9-77aa-...",
+  "action": "confirm_order"
+}
+
+En el backend:
+
+guardas este client_request_id en el order (o en una tabla order_requests si quieres ser más estricto).
+
+si llega una petición con el mismo clientRequestId, NO creas un pedido nuevo.
+
+simplemente devuelves la info del pedido ya creado.
+
+
+✅ Esto elimina pedidos duplicados por problemas de red o reintentos.
+
+
+
+
+===== SECCIÓN 506 — 🤖 Flujo 2 — Reintentos fallidos de pedidos =====
+
+
+🤖 Flujo 2 — Reintentos fallidos de pedidos
+
+Si un mismo clientRequestId tiene más de X fallos consecutivos:
+
+lo registras en una tabla de errores
+
+envías alerta al panel del restaurante y a ti
+
+
+
+
+
+===== SECCIÓN 551 — 🟩 2. Tabla de estados de pedidos =====
+
+
+🟩 2. Tabla de estados de pedidos
+
+Actualiza la tabla orders agregando campos:
+
+ALTER TABLE orders
+ADD COLUMN IF NOT EXISTS kitchen_status text DEFAULT 'waiting',
+ADD COLUMN IF NOT EXISTS kitchen_started_at timestamptz,
+ADD COLUMN IF NOT EXISTS kitchen_finished_at timestamptz,
+ADD COLUMN IF NOT EXISTS cooking_time_predicted integer;
+
+kitchen_status valores posibles:
+
+“waiting”
+
+“preparing”
+
+“ready”
+
+“delivered”
+
+“cancelled”
+
+“delayed”
+
+
+
+
+
+===== SECCIÓN 567 — 🟦 4. Conectar pedidos → mesas automáticamente =====
+
+
+🟦 4. Conectar pedidos → mesas automáticamente
+
+Al llegar pedido:
+
+updateTableStatus(tableId, "occupied");
+
+Al estar listo en cocina:
+
+updateTableStatus(tableId, "waiting");
+
+Cuando mesero entrega:
+
+updateTableStatus(tableId, "occupied");
+
+Cuando cliente se va:
+
+updateTableStatus(tableId, "cleaning");
+
+Después de 2 minutos:
+
+updateTableStatus(tableId, "free");
+
+Todo automático.
+
+
+
+
+===== SECCIÓN 746 — 🟦 6. Inteligencia para corregir pedidos antes de llegar a cocina =====
+
+
+🟦 6. Inteligencia para corregir pedidos antes de llegar a cocina
+
+La IA analizará pedidos y detectará problemas:
+
+ingredientes que el cliente no puede comer
+
+combinaciones imposibles
+
+platos agotados
+
+tiempos de espera incompatibles
+
+pedidos duplicados
+
+pedidos incompletos
+
+
+Ejemplo:
+
+“Ceviche sin pescado”
+→ IA propone alternativa o explica que no es posible.
+
+“Quiero un lomo saltado sin carne”
+→ IA ofrece vegetariano si existe.
+
+
+
+
+===== SECCIÓN 759 — 5. Cliente arma su pedido =====
+
+
+5. Cliente arma su pedido
+
+Cada ítem aparece en carrito:
+
+foto
+
+nombre
+
+notas
+
+cantidad
+
+precio
+
+
+
+
+
+===== SECCIÓN 761 — 7. Cocina recibe el pedido con audio opcional =====
+
+
+7. Cocina recibe el pedido con audio opcional
+
+(Esto es una novedad que impacta)
+
+La IA genera:
+
+texto
+
+voz (para que la cocina no tenga que leer)
+
+
+
+
+
+===== SECCIÓN 765 — 🟥 3. DISEÑO PREMIUM del KDS (cocina) =====
+
+
+🟥 3. DISEÑO PREMIUM del KDS (cocina)
+
+Esta pantalla es crítica para parecer un sistema profesional.
+
+Requisitos:
+
+modo oscuro
+
+tarjetas grandes
+
+temporizadores visibles
+
+colores significativos
+
+amarillo = preparar
+
+verde = listo
+
+rojo = retrasado
+
+
+vista por categoría
+
+entradas
+
+fondos
+
+postres
+
+bebidas
+
+
+
+
+
+
+===== SECCIÓN 766 — Tarjeta de pedido: =====
+
+
+Tarjeta de pedido:
+
+Mesa 12 (orden #132)
+Ceviche Clásico × 2
+Lomo Saltado × 1
+⏱ Estimado: 18 min
+📥 Recibido hace: 3 min
+
+Con botón:
+
+✔ Marcar como listo
+⚠ Necesito más tiempo (IA recalcula el tiempo para el cliente)
+
+
+
+
+===== SECCIÓN 832 — 🔹 Macro 3 — “No llegan pedidos a cocina” =====
+
+
+🔹 Macro 3 — “No llegan pedidos a cocina”
+
+> Revisa que la pantalla de cocina esté abierta en:
+https://tudominio.com/kds
+Si el problema sigue, reinicia la pestaña.
+¿Lo probamos juntos?
+
+
+
+
+
+
+===== SECCIÓN 907 — 🟦 2. MOTOR IA #2 — PREDICCIÓN DE PLATOS MÁS PEDIDOS =====
+
+
+🟦 2. MOTOR IA #2 — PREDICCIÓN DE PLATOS MÁS PEDIDOS
+
+Cada 6 horas, IA analiza:
+
+frecuencia de platos
+
+días fuertes
+
+franjas horarias
+
+clima (si integras API clima)
+
+día del mes
+
+promociones
+
+comportamiento por sucursal
+
+
+📌 IA Prompt (en n8n)
+
+A partir del historial, dime qué platos serán los más pedidos hoy por hora.
+
+Entrega:
+- Top 5 platos por franja
+- Cantidad estimada
+- Probabilidad
+- Platos que podrían agotarse si no reponen
+
+📌 Resultado
+
+Ejemplo real:
+
+Entre 19:00–21:00
+
+1. Sushi 40 pzs — 24 pedidos (92% prob)
+
+
+2. Ebi furai — 18 pedidos
+
+
+3. Gohan — 15 pedidos
+
+
+
+
+Y se actualiza automáticamente.
+
+
+
+
+===== SECCIÓN 924 — 🟦 2. SISTEMA ANTI-PEDIDOS FALSOS (esto preocupa a los restaurantes) =====
+
+
+🟦 2. SISTEMA ANTI-PEDIDOS FALSOS (esto preocupa a los restaurantes)
+
+Hoy implementas:
+
+
+
+
+===== SECCIÓN 928 — ✔ MODO 1 — “Pedido → Pago → Cocina” (el más seguro) =====
+
+
+✔ MODO 1 — “Pedido → Pago → Cocina” (el más seguro)
+
+Los clientes pagan antes de que el pedido vaya a la cocina.
+
+Solo se libera a cocina después de Flow.
+
+Este modo elimina:
+
+clientes que piden y se van
+
+mesas que se arrancan
+
+pedidos fantasmas
+
+robos
+
+
+Perfecto para:
+
+sushi
+
+pollerías
+
+restaurantes con frecuencia alta
+
+
+
+
+
+===== SECCIÓN 929 — ✔ MODO 2 — “Pedido → Cocina → Pago al final” (restaurantes tradicionales) =====
+
+
+✔ MODO 2 — “Pedido → Cocina → Pago al final” (restaurantes tradicionales)
+
+Para este modo, implementas:
+
+validación del número de mesa
+
+pin interno del garzón
+
+sincronización con caja
+
+cierre de mesa con garzón
+
+
+Esto evita:
+
+no pagos
+
+pedidos duplicados
+
+falsos pedidos
+
+
+
+
+
+===== SECCIÓN 930 — ✔ MODO 3 — “Pedido → Pago opcional (QR o máquina)” (tu preocupación) =====
+
+
+✔ MODO 3 — “Pedido → Pago opcional (QR o máquina)” (tu preocupación)
+
+Aquí implementas:
+
+
+
+
+===== SECCIÓN 991 — 🟦 5. CONEXIÓN AUTOMÁTICA CON COCINA (KDS) =====
+
+
+🟦 5. CONEXIÓN AUTOMÁTICA CON COCINA (KDS)
+
+Cuando creas un restaurante, se crea automáticamente:
+
+un login para la cocina
+
+un canal WS único
+
+un ID interno para conectar pedidos
+
+un link único del KDS
+
+
+Ejemplo:
+
+https://mesaia.cl/kds/restaurant_78
+
+Luego, el sistema envía un WhatsApp:
+
+> “Aquí está el link de cocina para este local.
+Solo debes abrirlo en una pantalla o tablet.”
+
+
+
+Duración: 1 segundo.
+
+
+
+
+===== SECCIÓN 1008 — 6️⃣ Integración con “Estado del Pedido” =====
+
+
+6️⃣ Integración con “Estado del Pedido”
+
+Cuando el cliente pregunta:
+
+> “¿Cuánto falta para mi comida?”
+
+
+
+La IA:
+
+1. consulta el estado en order_status
+
+
+2. calcula tiempo estimado del plato específico
+
+
+3. devuelve respuesta inteligente:
+
+
+
+> “Tu hamburguesa está en la última etapa de cocción. Tiempo estimado: 6 minutos.”
+
+
+
+Esto elimina el estrés del cliente y del personal humano.
+
+
+
+
+===== SECCIÓN 1016 — 🚀 DÍA 58 — Módulo DELIVERY INTELIGENTE: pedidos externos, retiro, reservas, pagos y geolocalización opcional =====
+
+
+🚀 DÍA 58 — Módulo DELIVERY INTELIGENTE: pedidos externos, retiro, reservas, pagos y geolocalización opcional
+
+🎯 Objetivo del día
+
+Hoy vas a crear:
+
+1. Página de pedidos externos por IA
+
+
+2. Sistema de retiro en tienda (“pickup”)
+
+
+3. Sistema de delivery propio
+
+
+4. Geolocalización opcional del cliente
+
+
+5. Cálculo automático del tiempo estimado
+
+
+6. Integración con Flow para pagos externos
+
+
+7. Reservas con confirmación automática
+
+
+8. Panel del restaurante para gestionar pedidos externos
+
+
+9. Sistema de estados del pedido
+
+
+10. Notificaciones en WhatsApp para clientes
+
+
+11. Módulo de despacho opcional (simple y eficiente)
+
+
+12. Prevención de fraudes en pedidos externos
+
+
+13. Optimización con IA predictiva (del día 54)
+
+
+
+Este módulo eleva el valor de Mesa IA a otro nivel.
+
+
+
+
+===== SECCIÓN 1017 — 🟥 1. PÁGINA DE PEDIDOS EXTERNOS (Delivery + Pickup) =====
+
+
+🟥 1. PÁGINA DE PEDIDOS EXTERNOS (Delivery + Pickup)
+
+Cada restaurante tendrá un link único:
+
+https://mesaia.cl/dl/restaurant_78
+
+Este link permitirá:
+
+✔ Cliente pedir desde fuera
+
+✔ Cliente pagar antes
+
+✔ Cliente elegir:
+
+Delivery
+
+Retiro en tienda
+
+Reserva con preorden
+
+
+✔ Cliente ver:
+
+tiempos de cocina
+
+platos disponibles
+
+agotados
+
+promociones
+
+IA recomendando
+
+
+La página tendrá:
+
+menú completo
+
+buscador inteligente
+
+IA conversacional
+
+fotos
+
+tiempos estimados
+
+estado del pedido
+
+
+Todo con diseño minimalista y rápido.
+
+
+
+
+===== SECCIÓN 1022 — 🟦 6. FLUJO COMPLETO CON FLOW PARA PEDIDOS EXTERNOS =====
+
+
+🟦 6. FLUJO COMPLETO CON FLOW PARA PEDIDOS EXTERNOS
+
+Aquí se usa:
+
+pago obligatorio
+
+evita fraude
+
+evita pedidos falsos
+
+evita clientes que no pasan a retirar
+
+evita clientes que piden y desaparecen
+
+
+Flujo:
+
+1. Cliente arma pedido
+
+
+2. IA monitorea stock y tiempos
+
+
+3. Cliente paga con Flow
+
+
+4. Pedido se libera a cocina
+
+
+5. Cliente recibe confirmación inmediata
+
+
+6. Cocina prepara
+
+
+7. Cliente recibe alertas
+
+
+
+
+
+
+===== SECCIÓN 1024 — 🟧 8. PANEL DE PEDIDOS EXTERNOS PARA EL RESTAURANTE =====
+
+
+🟧 8. PANEL DE PEDIDOS EXTERNOS PARA EL RESTAURANTE
+
+Nueva vista en el panel:
+
+“Pedidos Externos”
+
+Incluye:
+
+ID
+
+Cliente
+
+Tipo (delivery, pickup, reserva)
+
+Monto
+
+Hora estimada
+
+Hora máxima sugerida
+
+Estado
+
+Botón para ver detalle
+
+Botón “Listo para entregar”
+
+Botón “En ruta”
+
+
+Y un filtro:
+
+Hoy
+
+Pendientes
+
+Completados
+
+Cancelados
+
+
+
+
+
+===== SECCIÓN 1027 — 🟥 11. ANTI-FRAUDE EN PEDIDOS EXTERNOS =====
+
+
+🟥 11. ANTI-FRAUDE EN PEDIDOS EXTERNOS
+
+Para proteger al restaurante:
+
+✔ Pago obligatorio antes de cocinar
+
+✔ Validación de dirección
+
+✔ Límite de pedidos repetidos
+
+✔ Bloqueo de bots
+
+✔ Límite por IP
+
+✔ Historial de cliente
+
+✔ IA detecta patrones sospechosos
+
+Ejemplo:
+
+> “Este cliente pidió 3 veces y nunca retiró.
+Sugerencia: exigir pago adelantado.”
+
+
+
+
+
+
+===== SECCIÓN 1037 — ✔ KDS (cocina) respondiendo =====
+
+
+✔ KDS (cocina) respondiendo
+
+Verifica que:
+
+WebSocket está abierto
+
+el KDS puede recibir eventos
+
+nuevos pedidos llegan en < 1 segundo
+
+
+
+
+
+===== SECCIÓN 1081 — 4️⃣ Optimización del KDS y WebSockets =====
+
+
+4️⃣ Optimización del KDS y WebSockets
+
+Hacer estos cambios:
+
+✔ Mantener canales WebSocket por restaurante, NO por mesa
+
+❌ Malo: 10 mesas → 10 sockets
+✔ Bueno: 1 socket por restaurante que distribuye mensajes
+
+
+
+
+===== SECCIÓN 1169 — 🟩 Módulo 3 — Pedido y Carrito =====
+
+
+🟩 Módulo 3 — Pedido y Carrito
+
+carrito persistente
+
+modificación en vivo
+
+stock en tiempo real
+
+sugerencias dinámicas
+
+cálculo automático de totales
+
+impuestos (si corresponden)
+
+propina opcional
+
+pago Flow
+
+
+
+
+
+===== SECCIÓN 1171 — 🟦 Módulo 5 — KDS (Cocina) =====
+
+
+🟦 Módulo 5 — KDS (Cocina)
+
+En tiempo real:
+
+pedidos ordenados
+
+orden de preparación
+
+prioridad por tiempos
+
+estados (“preparando”, “listo”, “entregado”)
+
+contador regresivo
+
+aviso a clientes
+
+
+
+
+
+===== SECCIÓN 1196 — 🟪 FASE 5 — PEDIDOS COMPLETOS (Día 28–34) =====
+
+
+🟪 FASE 5 — PEDIDOS COMPLETOS (Día 28–34)
+
+Objetivo: Pedido funcional desde QR hasta cocina.
+
+✔ Cliente
+
+[ ] Carrito completo (sumar/restar productos)
+
+[ ] Extras
+
+[ ] Combos
+
+[ ] Notas especiales
+
+
+✔ Envío a cocina
+
+[ ] Crear pedido en Orders
+
+[ ] Crear OrderItems
+
+[ ] Enviar a KDS
+
+[ ] Tiempo estimado
+
+
+
+
+
+===== SECCIÓN 1197 — 🟫 FASE 6 — KDS (COCINA) (Día 35–38) =====
+
+
+🟫 FASE 6 — KDS (COCINA) (Día 35–38)
+
+Objetivo: Pantalla para cocina.
+
+✔ KDS básico
+
+[ ] Ver pedidos
+
+[ ] Cambiar estado (preparando, listo, entregado)
+
+[ ] Contador de tiempo
+
+[ ] Vista de pendientes y completados
+
+
+✔ KDS avanzado
+
+[ ] Prioridad dinámica
+
+[ ] Filtros por categoría
+
+[ ] Alertas de saturación
+
+
+
+
+
+===== SECCIÓN 1207 — ✔ 2. Prevención de pedidos falsos dentro del restaurante (sin pago previo) =====
+
+
+✔ 2. Prevención de pedidos falsos dentro del restaurante (sin pago previo)
+
+Consultaste:
+
+> “¿Cómo evitamos que pidan y no paguen?”
+
+
+
+El sistema lo contempla con:
+
+registro por mesa
+
+trazabilidad
+
+límite de modificaciones
+
+cierre automático
+
+
+Pero faltó agregar un módulo adicional:
+
+“Precheck antes de mandar a cocina”
+
+El sistema debe:
+
+detectar si es mesa con riesgo
+
+confirmar si “¿Desea enviar este pedido a cocina?”
+
+bloquear mesas sospechosas
+
+permitir pago adelantado opcional en mesa
+
+
+Esto no quedó en los 60 días, pero debe agregarse.
+
+
+
+
+===== SECCIÓN 1225 — 🟥 2. Pre-check de pedido para evitar pedidos falsos en mesa =====
+
+
+🟥 2. Pre-check de pedido para evitar pedidos falsos en mesa
+
+Día para integrar:
+👉 Día 30 (Flujo completo de pedido en mesa)
+porque ese día se definió el “flujo final” antes de mandar a cocina.
+
+
