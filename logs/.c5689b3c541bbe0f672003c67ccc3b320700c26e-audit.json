@@ -1,0 +1,15 @@
+{
+    "keep": {
+        "days": true,
+        "amount": 7
+    },
+    "auditLog": "C:\\mesaia\\logs\\.c5689b3c541bbe0f672003c67ccc3b320700c26e-audit.json",
+    "files": [
+        {
+            "date": 1766469151435,
+            "name": "C:\\mesaia\\logs\\http-2025-12-23.log",
+            "hash": "5519458fc01d04b0f5906212c910444c20c8cf79e423551df8d59153b6519aaf"
+        }
+    ],
+    "hashType": "sha256"
+}

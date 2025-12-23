@@ -8,7 +8,7 @@ import { logAudit, getRequestMetadata } from "@/lib/audit";
  * Requiere el header x-api-key válido
  */
 export async function GET(req: NextRequest) {
-  return withLogging(req, async (context) => {
+  return withLogging<any>(req, async (context) => {
     // Si llegamos aquí, el middleware ya validó la API key
     const { ip_address } = getRequestMetadata(req.headers);
     

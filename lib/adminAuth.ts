@@ -55,6 +55,17 @@ export function validateAdminEnvVars() {
         ? "Configurada correctamente" 
         : "⚠️ SUPABASE_SERVICE_ROLE_KEY no está configurada (opcional pero recomendado)"
     }
+    
   };
+}
+
+// /lib/adminAuth.ts
+export async function checkServiceAuth(request: Request) {
+  // You can use a shared secret header 'x-admin-key' or similar
+  const adminKey = request.headers.get("x-api-key");
+  if (!adminKey || adminKey !== process.env.ADMIN_API_KEY) {
+    throw new Error("unauthorized");
+  }
+  return true;
 }
 

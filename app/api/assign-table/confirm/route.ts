@@ -1,97 +1,59 @@
-/**
- * Endpoint para confirmar o rechazar una sugerencia de asignación
- * 
- * Actualiza el log de asignación con la decisión del usuario y,
- * si es aceptada, crea un registro en assignments_history.
- * 
- * POST /api/assign-table/confirm
- * Body: {
- *   log_id: string,
- *   accept: boolean,
- *   decided_by?: string (user_id)
- * }
- */
+// /app/api/assign-table/confirm/route.ts
 import { NextResponse } from "next/server";
 import { supabaseServer } from "@/lib/supabaseServer";
+import { validateRestaurantAccess, unauthorizedResponse, forbiddenResponse } from "@/lib/validateRestaurantAccess";
+
+export const runtime = "nodejs";
 
 export async function POST(req: Request) {
   try {
     const body = await req.json();
     const { log_id, accept, decided_by } = body;
+    if (!log_id) return NextResponse.json({ ok: false, message: "log_id required" }, { status: 400 });
 
-    if (!log_id) {
-      return NextResponse.json(
-        { ok: false, message: "log_id es requerido" },
-        { status: 400 }
-      );
+    // 1. Obtener el restaurant_id desde el log antes de validar
+    const { data: logEntry, error: logError } = await supabaseServer
+      .from("table_assignments_log")
+      .select("restaurant_id")
+      .eq("id", log_id)
+      .maybeSingle();
+
+    if (logError || !logEntry) {
+      return NextResponse.json({ ok: false, message: "Log de asignación no encontrado" }, { status: 404 });
     }
 
-    // Actualizar el log con la decisión
-    const { data: updatedLog, error: updateError } = await supabaseServer
+    // 2. Validar autenticación y pertenencia al restaurante
+    const access = await validateRestaurantAccess(logEntry.restaurant_id);
+    if (!access) {
+      return unauthorizedResponse("Se requiere autenticación y acceso al restaurante para confirmar asignaciones");
+    }
+
+    // Validar que el rol permita confirmar asignaciones (solo owner y manager)
+    const role = (access.role ?? "").toLowerCase();
+    if (!["owner", "manager"].includes(role)) {
+      // DEBUG TEMPORAL: Solo en development
+      if (process.env.NODE_ENV === "development") {
+        console.log("[P0-001] role:", access.role, "restaurant:", logEntry.restaurant_id, "user:", access.user?.id);
+      }
+      return forbiddenResponse("Solo owners y managers pueden confirmar asignaciones");
+    }
+
+    // 4. Actualizar el log (ahora con seguridad validada)
+    const { data, error } = await supabaseServer
       .from("table_assignments_log")
-      .update({
-        accepted: accept === true,
-        decided_by: decided_by || null,
-        decision_at: new Date().toISOString()
+      .update({ 
+        accepted: accept === true, 
+        decided_by: decided_by || access.user.id, 
+        decision_at: new Date().toISOString() 
       })
       .eq("id", log_id)
-      .select()
-      .single();
+      .eq("restaurant_id", logEntry.restaurant_id); // Extra seguridad: validar restaurant_id en el update
 
-    if (updateError) {
-      console.error("Error actualizando log:", updateError);
-      return NextResponse.json(
-        { ok: false, message: updateError.message },
-        { status: 500 }
-      );
-    }
+    if (error) return NextResponse.json({ ok: false, message: error.message }, { status: 500 });
 
-    // Si la asignación fue aceptada, crear registro en historial
-    if (accept === true && updatedLog) {
-      const historyPayload = {
-        restaurant_id: updatedLog.restaurant_id,
-        table_number: updatedLog.table_number,
-        waiter_id: updatedLog.suggested_waiter,
-        waiter_name: null, // Se puede obtener del contexto si está disponible
-        group_size: updatedLog.group_size,
-        zone: updatedLog.suggested_zone,
-        assigned_by: decided_by || null,
-        log_id: log_id
-      };
-
-      // Intentar obtener el nombre del mesero del contexto si está disponible
-      if (updatedLog.context && typeof updatedLog.context === 'object') {
-        const context = updatedLog.context as any;
-        if (context.meseros_snapshot) {
-          const waiter = context.meseros_snapshot.find(
-            (w: any) => w.waiter_id === updatedLog.suggested_waiter
-          );
-          if (waiter && waiter.waiter_name) {
-            historyPayload.waiter_name = waiter.waiter_name;
-          }
-        }
-      }
-
-      const { error: historyError } = await supabaseServer
-        .from("assignments_history")
-        .insert([historyPayload]);
-
-      if (historyError) {
-        console.error("Error creando historial:", historyError);
-        // No fallamos la operación si solo falla el historial
-      }
-    }
-
-    return NextResponse.json({
-      ok: true,
-      data: updatedLog
-    });
-
+    return NextResponse.json({ ok: true, data: data?.[0] || null });
   } catch (err: any) {
-    console.error("Error en /api/assign-table/confirm:", err);
-    return NextResponse.json(
-      { ok: false, message: err.message || "Error interno del servidor" },
-      { status: 500 }
-    );
+    console.error(err);
+    return NextResponse.json({ ok: false, message: err.message || "error" }, { status: 500 });
   }
 }

@@ -1,6 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { createServerClient } from '@supabase/auth-helpers-nextjs';
-import { cookies } from 'next/headers';
+import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { transcribeAudio } from '@/ai/audio/transcribe';
 import { getOrCreateConversation } from '@/ai/memory/storeMessage';
 
@@ -14,18 +13,7 @@ export const maxDuration = 60; // 60 segundos máximo para procesar audio
  */
 export async function POST(req: NextRequest) {
   try {
-    const cookieStore = cookies();
-    const supabase = createServerClient(
-      process.env.NEXT_PUBLIC_SUPABASE_URL!,
-      process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
-      {
-        cookies: {
-          get(name: string) {
-            return cookieStore.get(name)?.value;
-          },
-        },
-      }
-    );
+    const supabase = await createSupabaseServerClient();
 
     // 1. Verificar autenticación (opcional para clientes, requerido para staff)
     const {

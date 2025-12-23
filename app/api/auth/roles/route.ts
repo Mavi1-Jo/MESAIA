@@ -49,10 +49,10 @@ export async function GET(req: NextRequest) {
         email: user.email,
       },
       roles: rolesInfo || [],
-      permissions: permissions?.map(p => ({
+      permissions: permissions?.map((p: any) => ({
         code: p.permission_code,
-        name: p.permission?.name,
-        description: p.permission?.description,
+        name: Array.isArray(p.permission) ? p.permission[0]?.name : p.permission?.name,
+        description: Array.isArray(p.permission) ? p.permission[0]?.description : p.permission?.description,
       })) || [],
     });
   } catch (error: any) {

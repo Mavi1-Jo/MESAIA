@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { supabaseServer } from "@/lib/supabaseServer";
 import { protectRouteAny } from "@/auth/protectRoute";
+import { validateRestaurantAccess } from "@/lib/validateRestaurantAccess";
 
 type OrderStatus = "pending" | "accepted" | "preparing" | "ready" | "served" | "cancelled";
 
@@ -59,10 +60,10 @@ export async function POST(req: NextRequest) {
 
       const supabase = supabaseServer;
 
-      // 1. Obtener el pedido actual para verificar el estado actual
+      // 1. Obtener el pedido actual para verificar el estado actual y restaurante
       const { data: pedidoActual, error: fetchError } = await supabase
         .from("pedidos")
-        .select("id, status")
+        .select("id, status, restaurant_id")
         .eq("id", pedido_id)
         .single();
 
@@ -73,6 +74,18 @@ export async function POST(req: NextRequest) {
             message: "El pedido especificado no existe",
           },
           { status: 404 }
+        );
+      }
+
+      // P1-001: Validar que el pedido pertenece al restaurante del usuario
+      const access = await validateRestaurantAccess(pedidoActual.restaurant_id);
+      if (!access) {
+        return NextResponse.json(
+          {
+            error: "No autorizado",
+            message: "No tienes acceso a este restaurante",
+          },
+          { status: 401 }
         );
       }
 

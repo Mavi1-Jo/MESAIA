@@ -26,3 +26,8 @@ Thumbs.db
 
 # Supabase (si aplica)
 .supabase/
+
+# Playwright
+/test-results/
+/playwright-report/
+/playwright/.cache/

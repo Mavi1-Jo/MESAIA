@@ -20,18 +20,30 @@ export async function POST(request: Request) {
         .single();
 
       if (!prod) {
-        return NextResponse.json({ ok: false, message: Producto ${it.name} no encontrado }, { status: 404 });
+        return NextResponse.json({ ok: false, message: `Producto ${it.name} no encontrado` }, { status: 404 });
       }
       if (prod.stock < it.qty) {
-        return NextResponse.json({ ok: false, message: Stock insuficiente: ${it.name} }, { status: 409 });
+        return NextResponse.json({ ok: false, message: `Stock insuficiente: ${it.name}` }, { status: 409 });
       }
     }
 
     // 2) Decrement stock safely (using conditional update)
     for (const it of items) {
+      // Obtener stock actual primero
+      const { data: prodData } = await supabaseServer
+        .from("productos")
+        .select("stock")
+        .eq("id", it.id)
+        .single();
+      
+      if (!prodData || prodData.stock < it.qty) {
+        return NextResponse.json({ ok: false, message: `Stock insuficiente para producto ${it.id}` }, { status: 409 });
+      }
+      
+      const newStock = prodData.stock - it.qty;
       const { data, error, status } = await supabaseServer
         .from("productos")
-        .update({ stock: supabaseServer.raw("stock - ?", [it.qty]) }) // using raw not always supported; alternative below
+        .update({ stock: newStock })
         .eq("id", it.id)
         .gt("stock", 0);
 

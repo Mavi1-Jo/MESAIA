@@ -8,9 +8,9 @@ import { supabaseClient } from "@/lib/supabaseClient";
  * Muestra todas las reservas del día con su estado de pago
  */
 export default function ReservasPage() {
-  const [reservas, setReservas] = useState([]);
+  const [reservas, setReservas] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(null);
+  const [error, setError] = useState<string | null>(null);
   const [restaurantId, setRestaurantId] = useState(null);
 
   // Cargar reservas
@@ -22,7 +22,7 @@ export default function ReservasPage() {
 
         // Primero obtener el restaurant_id (por ahora usamos el primero disponible)
         // TODO: En producción, obtener del usuario autenticado
-        const { data: restaurants } = await supabase
+        const { data: restaurants } = await supabaseClient
           .from("restaurants")
           .select("id")
           .eq("is_active", true)
@@ -41,7 +41,7 @@ export default function ReservasPage() {
         const manana = new Date(hoy);
         manana.setDate(manana.getDate() + 1);
 
-        const { data: mesasConReservas, error: mesasError } = await supabase
+        const { data: mesasConReservas, error: mesasError } = await supabaseClient
           .from("mesas")
           .select("id, name, reserva_nombre, reserva_hora, reserva_monto, estado_reserva, reserva_confirmada, reserva_expira")
           .eq("restaurant_id", currentRestaurantId)
@@ -57,7 +57,7 @@ export default function ReservasPage() {
         setReservas(mesasConReservas || []);
       } catch (err) {
         console.error("Error cargando reservas:", err);
-        setError(err.message || "Error al cargar las reservas");
+        setError(err instanceof Error ? err.message : "Error al cargar las reservas");
       } finally {
         setLoading(false);
       }
@@ -66,7 +66,7 @@ export default function ReservasPage() {
     cargarReservas();
 
     // Suscribirse a cambios en tiempo real
-    const channel = supabase
+    const channel = supabaseClient
       .channel("reservas-changes")
       .on(
         "postgres_changes",
@@ -88,7 +88,7 @@ export default function ReservasPage() {
     };
   }, [restaurantId]);
 
-  const formatearFecha = (fecha) => {
+  const formatearFecha = (fecha: string | null) => {
     if (!fecha) return "-";
     const d = new Date(fecha);
     return d.toLocaleString("es-CL", {
@@ -100,12 +100,12 @@ export default function ReservasPage() {
     });
   };
 
-  const formatearPrecio = (precio) => {
+  const formatearPrecio = (precio: number | null) => {
     if (!precio) return "$0";
     return `$${precio.toLocaleString("es-CL")}`;
   };
 
-  const getEstadoColor = (estado, confirmada) => {
+  const getEstadoColor = (estado: string | null, confirmada: boolean | null) => {
     if (confirmada) {
       return "bg-green-500";
     }
@@ -118,7 +118,7 @@ export default function ReservasPage() {
     return "bg-gray-500";
   };
 
-  const getEstadoTexto = (estado, confirmada) => {
+  const getEstadoTexto = (estado: string | null, confirmada: boolean | null) => {
     if (confirmada) {
       return "Pagada";
     }

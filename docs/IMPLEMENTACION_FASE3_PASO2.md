@@ -119,3 +119,12 @@ Ver `docs/SETUP_SUPABASE.md` para guía completa de configuración y solución d
 
 
 
+
+
+
+
+
+
+
+
+

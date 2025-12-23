@@ -1,17 +1,10 @@
 // /components/ProductList.tsx
 "use client";
 
-import type { Producto } from "@/app/mesero/page";
-
-type ProductListProps = {
-  products: Producto[];
-  onAdd: (product: Producto) => void;
-};
-
-export default function ProductList({ products, onAdd }: ProductListProps) {
+export default function ProductList({ products, onAdd }: any) {
   return (
     <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-      {products.map((p) => (
+      {products.map((p: any) => (
         <div key={p.id} className="bg-white p-4 rounded shadow flex items-start justify-between">
           <div>
             <div className="text-xl">{p.emoji} {p.nombre}</div>

@@ -1,6 +1,5 @@
 import { supabaseServer } from '@/lib/supabaseServer';
-import { cookies } from 'next/headers';
-import { createServerClient } from '@supabase/auth-helpers-nextjs';
+import { createSupabaseServerClient } from '@/lib/supabase/server';
 
 /**
  * Obtiene los roles de un usuario desde la tabla users_roles
@@ -36,19 +35,7 @@ export async function getUserRole(userId: string): Promise<string[]> {
  */
 export async function getCurrentUserRoles(): Promise<string[]> {
   try {
-    const cookieStore = cookies();
-    
-    const supabase = createServerClient(
-      process.env.NEXT_PUBLIC_SUPABASE_URL!,
-      process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
-      {
-        cookies: {
-          get(name: string) {
-            return cookieStore.get(name)?.value;
-          },
-        },
-      }
-    );
+    const supabase = await createSupabaseServerClient();
 
     const { data: { user }, error: userError } = await supabase.auth.getUser();
 
@@ -69,19 +56,7 @@ export async function getCurrentUserRoles(): Promise<string[]> {
  */
 export async function getCurrentUser() {
   try {
-    const cookieStore = cookies();
-    
-    const supabase = createServerClient(
-      process.env.NEXT_PUBLIC_SUPABASE_URL!,
-      process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
-      {
-        cookies: {
-          get(name: string) {
-            return cookieStore.get(name)?.value;
-          },
-        },
-      }
-    );
+    const supabase = await createSupabaseServerClient();
 
     const { data: { user }, error } = await supabase.auth.getUser();
 

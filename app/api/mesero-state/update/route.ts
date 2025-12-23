@@ -1,93 +1,45 @@
-/**
- * Endpoint para actualizar el estado de un mesero
- * 
- * Realiza un upsert del estado actual del mesero (mesas atendidas, clientes, etc.)
- * Se usa para mantener el estado en tiempo real de la carga de trabajo.
- * 
- * POST /api/mesero-state/update
- * Body: {
- *   restaurant_id: string,
- *   waiter_id: string,
- *   current_tables: number,
- *   current_customers: number,
- *   avg_service_time_minutes?: number,
- *   zone?: string,
- *   waiter_name?: string,
- *   is_overloaded?: boolean
- * }
- */
 import { NextResponse } from "next/server";
 import { supabaseServer } from "@/lib/supabaseServer";
+import { validateRestaurantAccess, unauthorizedResponse, forbiddenResponse } from "@/lib/validateRestaurantAccess";
+
+export const runtime = "nodejs";
 
 export async function POST(req: Request) {
   try {
     const body = await req.json();
-    const {
-      restaurant_id,
-      waiter_id,
-      current_tables,
-      current_customers,
-      avg_service_time_minutes,
-      zone,
-      waiter_name,
-      is_overloaded
-    } = body;
+    const { restaurant_id, waiter_id, current_tables, current_customers, avg_service_time_minutes, zone } = body;
 
     if (!restaurant_id || !waiter_id) {
-      return NextResponse.json(
-        { ok: false, message: "restaurant_id y waiter_id son requeridos" },
-        { status: 400 }
-      );
+      return NextResponse.json({ ok: false, message: "restaurant_id y waiter_id son requeridos" }, { status: 400 });
     }
 
-    // Upsert del estado del mesero
-    const updatePayload: any = {
-      restaurant_id,
-      waiter_id,
-      current_tables: current_tables ?? 0,
-      current_customers: current_customers ?? 0,
-      last_update: new Date().toISOString()
-    };
-
-    if (avg_service_time_minutes !== undefined) {
-      updatePayload.avg_service_time_minutes = avg_service_time_minutes;
-    }
-    if (zone !== undefined) {
-      updatePayload.zone = zone;
-    }
-    if (waiter_name !== undefined) {
-      updatePayload.waiter_name = waiter_name;
-    }
-    if (is_overloaded !== undefined) {
-      updatePayload.is_overloaded = is_overloaded;
+    // Validar autenticación y pertenencia al restaurante
+    const access = await validateRestaurantAccess(restaurant_id);
+    if (!access) {
+      return unauthorizedResponse("Se requiere autenticación y acceso al restaurante para actualizar estado de meseros");
     }
 
+    // Validar que el rol permita actualizar estado (solo owner y manager)
+    const role = (access.role ?? "").toLowerCase();
+    if (!["owner", "manager"].includes(role)) {
+      // DEBUG TEMPORAL: Solo en development
+      if (process.env.NODE_ENV === "development") {
+        console.log("[P0-002] role:", access.role, "restaurant:", restaurant_id, "user:", access.user?.id);
+      }
+      return forbiddenResponse("Solo owners y managers pueden actualizar estado de meseros");
+    }
+
+    // Upsert
     const { data, error } = await supabaseServer
       .from("mesero_state")
-      .upsert([updatePayload], {
-        onConflict: 'restaurant_id,waiter_id'
-      })
-      .select()
-      .single();
+      .upsert([{
+        restaurant_id, waiter_id, current_tables, current_customers, avg_service_time_minutes, zone, last_update: new Date().toISOString()
+      }], { onConflict: 'waiter_id,restaurant_id' });
 
-    if (error) {
-      console.error("Error actualizando estado del mesero:", error);
-      return NextResponse.json(
-        { ok: false, message: error.message },
-        { status: 500 }
-      );
-    }
-
-    return NextResponse.json({
-      ok: true,
-      data
-    });
-
+    if (error) throw error;
+    return NextResponse.json({ ok: true, data });
   } catch (err: any) {
-    console.error("Error en /api/mesero-state/update:", err);
-    return NextResponse.json(
-      { ok: false, message: err.message || "Error interno del servidor" },
-      { status: 500 }
-    );
+    console.error(err);
+    return NextResponse.json({ ok: false, message: err.message }, { status: 500 });
   }
 }
