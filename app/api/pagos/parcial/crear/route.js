@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { supabaseServer } from '@/lib/supabaseServer';
 import { createPartialOrder } from '@/lib/flow';
 import { calcularPendiente, validarMontoParcial } from '@/lib/pagos';
+import { validateRestaurantAccess, unauthorizedResponse } from '@/lib/validateRestaurantAccess';
 
 /**
  * Endpoint para crear una orden de pago parcial en Flow.cl
@@ -46,6 +47,12 @@ export async function POST(req) {
         { error: 'Pedido no encontrado' },
         { status: 404 }
       );
+    }
+
+    // P0-004: Validar autenticación y pertenencia al restaurante del pedido
+    const access = await validateRestaurantAccess(pedido.restaurant_id);
+    if (!access) {
+      return unauthorizedResponse("Se requiere autenticación y acceso al restaurante para crear pagos parciales");
     }
 
     // 2. Calcular el total original (usar total_original si existe, sino total_clp)

@@ -96,24 +96,3 @@ export default function PagosRetornoPage() {
   );
 }
 
-        <div style={{ marginTop: 30 }}>
-          <button
-            onClick={() => window.location.href = "/"}
-            style={{
-              padding: "12px 24px",
-              background: "#000",
-              color: "white",
-              border: "none",
-              borderRadius: 8,
-              cursor: "pointer",
-              fontSize: "1em",
-            }}
-          >
-            Volver al inicio
-          </button>
-        </div>
-      </div>
-    </div>
-  );
-}
-

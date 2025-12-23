@@ -11,7 +11,7 @@ import { logAudit, getRequestMetadata } from "@/lib/audit";
  * Útil para verificar que todas las variables de entorno estén configuradas correctamente
  */
 export async function GET(req: NextRequest) {
-  return withLogging(req, async (context) => {
+  return withLogging<any>(req, async (context) => {
     // Si llegamos aquí, el middleware ya validó la API key
     const envStatus = validateAdminEnvVars();
     

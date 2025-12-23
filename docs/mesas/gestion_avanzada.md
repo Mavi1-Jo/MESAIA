@@ -217,3 +217,12 @@ El dashboard `/dashboard/mesas/monitor` muestra:
 
 
 
+
+
+
+
+
+
+
+
+

@@ -33,9 +33,8 @@ export async function removeRoleFromUser(userId: string, roleId: number) {
 export async function getUserRoles(userId: string) {
   const { data, error } = await supabaseAdmin
     .from("users_roles as ur")
-    .select("ur.role_id, roles.name")
-    .eq("ur.user_id", userId)
-    .join("roles", "roles.id", "ur.role_id");
+    .select("role_id, roles!inner(name)")
+    .eq("user_id", userId);
   if (error) throw error;
   return data;
 }

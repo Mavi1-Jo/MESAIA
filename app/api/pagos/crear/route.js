@@ -3,6 +3,7 @@ import { supabaseServer } from '@/lib/supabaseServer';
 import { createOrder } from '@/lib/flow';
 import { createAlert } from '@/monitoring/alertManager';
 import { detectPaymentFailures } from '@/monitoring/anomalyDetector';
+import { validateRestaurantAccess, unauthorizedResponse } from '@/lib/validateRestaurantAccess';
 
 /**
  * Endpoint para crear una orden de pago en Flow.cl
@@ -40,6 +41,12 @@ export async function POST(req) {
         { error: 'Pedido no encontrado' },
         { status: 404 }
       );
+    }
+
+    // P0-004: Validar autenticación y pertenencia al restaurante del pedido
+    const access = await validateRestaurantAccess(pedido.restaurant_id);
+    if (!access) {
+      return unauthorizedResponse("Se requiere autenticación y acceso al restaurante para crear pagos");
     }
 
     // 2. Validar que el pedido tiene un total válido

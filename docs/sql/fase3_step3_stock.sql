@@ -209,3 +209,12 @@ COMMENT ON FUNCTION public.decrement_stock IS
 
 
 
+
+
+
+
+
+
+
+
+

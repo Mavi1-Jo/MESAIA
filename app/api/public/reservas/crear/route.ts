@@ -33,7 +33,7 @@ export async function POST(req: Request) {
   try {
     // Rate limiting: 10 requests por minuto por IP
     const clientIP = getClientIP(req.headers);
-    const rateLimit = checkRateLimit(clientIP, 10, 60000);
+    const rateLimit = checkRateLimit(clientIP, 10, 60000) as { allowed: boolean; remaining: number; resetAt: Date };
     
     if (!rateLimit.allowed) {
       secureLog('warn', 'Rate limit excedido', { ip: clientIP, endpoint: '/api/public/reservas/crear' });

@@ -21,10 +21,10 @@ import { createClient } from '@supabase/supabase-js';
  */
 export async function GET(
   req: Request,
-  { params }: { params: { pedidoId: string } }
+  { params }: { params: Promise<{ pedidoId: string }> }
 ) {
   try {
-    const { pedidoId } = params;
+    const { pedidoId } = await params;
 
     if (!pedidoId) {
       return NextResponse.json(

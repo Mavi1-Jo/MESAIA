@@ -37,11 +37,11 @@ import appLogger from '@/lib/logger';
  * - Rate limiting: 20 requests por minuto por IP
  */
 export async function POST(req: NextRequest) {
-  return withLogging(req, async (context) => {
+  return withLogging<any>(req, async (context) => {
     try {
       // Rate limiting: 20 requests por minuto por IP
       const clientIP = getClientIP(req.headers);
-      const rateLimit = checkRateLimit(clientIP, 20, 60000);
+      const rateLimit = checkRateLimit(clientIP, 20, 60000) as { allowed: boolean; remaining: number; resetAt: Date };
       
       if (!rateLimit.allowed) {
         appLogger.warn('Rate limit excedido', { ip: clientIP, endpoint: '/api/public/pedidos' });
@@ -168,7 +168,7 @@ export async function POST(req: NextRequest) {
             { status: 401 }
           );
         }
-      } else if (tokenData.mesa_id !== parseInt(mesaId)) {
+      } else if (tokenData.mesa_id !== Number(mesaId)) {
         return NextResponse.json(
           { error: 'El token no corresponde a esta mesa' },
           { status: 403 }
@@ -309,9 +309,14 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    // 9. Decrementar stock (solo si tiene control de stock)
+    // P1-005: Decrementar stock con verificación de race condition
+    // Usar transacción implícita: verificar que el UPDATE fue exitoso antes de continuar
+    const stockUpdates: Array<{ productoId: string; quantity: number; producto: any }> = [];
+    
     for (const item of items) {
       const productoId = item.producto_id || item.menu_item_id;
+      if (!productoId) continue;
+      
       const producto = productos.find((p) => p.id === productoId);
       
       if (!producto) continue;
@@ -321,21 +326,71 @@ export async function POST(req: NextRequest) {
 
       // Solo decrementar si tiene control de stock
       if (stock !== null && stock !== undefined) {
-        const nuevoStock = stock - quantity;
+        stockUpdates.push({ productoId: String(productoId), quantity, producto });
+      }
+    }
 
-        // Actualizar stock (con validación para evitar race conditions)
-        await supabase
-          .from('productos')
-          .update({ stock: nuevoStock })
-          .eq('id', productoId)
-          .gte('stock', quantity); // Solo actualiza si stock >= quantity
+    // Decrementar stock y verificar que cada UPDATE fue exitoso
+    for (const { productoId, quantity, producto } of stockUpdates) {
+      const stock = producto.stock ?? producto.stock_quantity ?? null;
+      const nuevoStock = stock - quantity;
 
-        // Si la tabla es menu_items, actualizar también
-        await supabase
-          .from('menu_items')
-          .update({ stock_quantity: nuevoStock })
-          .eq('id', productoId)
-          .gte('stock_quantity', quantity);
+      // Actualizar stock (con validación para evitar race conditions)
+      const { data: updateData, error: updateError } = await supabase
+        .from('productos')
+        .update({ stock: nuevoStock })
+        .eq('id', productoId)
+        .gte('stock', quantity) // Solo actualiza si stock >= quantity
+        .select();
+
+      // P1-005: Verificar que el UPDATE fue exitoso (previene race conditions)
+      if (updateError || !updateData || updateData.length === 0) {
+        // Rollback: eliminar pedido creado
+        await supabase.from('pedidos').delete().eq('id', pedido.id);
+        
+        appLogger.error('Race condition detectada en stock', {
+          productoId,
+          quantity,
+          stock,
+          pedidoId: pedido.id,
+        });
+        
+        return NextResponse.json(
+          {
+            error: 'El stock cambió durante el proceso. Uno o más productos se quedaron sin stock.',
+            detalle: [{ producto_id: productoId, nombre: producto.name, stock_disponible: stock }],
+          },
+          { status: 409 }
+        );
+      }
+
+      // Si la tabla es menu_items, actualizar también
+      const { data: menuUpdateData, error: menuUpdateError } = await supabase
+        .from('menu_items')
+        .update({ stock_quantity: nuevoStock })
+        .eq('id', productoId)
+        .gte('stock_quantity', quantity)
+        .select();
+
+      // Verificar que el UPDATE de menu_items también fue exitoso
+      if (menuUpdateError || !menuUpdateData || menuUpdateData.length === 0) {
+        // Rollback: eliminar pedido creado
+        await supabase.from('pedidos').delete().eq('id', pedido.id);
+        
+        appLogger.error('Race condition detectada en menu_items stock', {
+          productoId,
+          quantity,
+          stock,
+          pedidoId: pedido.id,
+        });
+        
+        return NextResponse.json(
+          {
+            error: 'El stock cambió durante el proceso. Uno o más productos se quedaron sin stock.',
+            detalle: [{ producto_id: productoId, nombre: producto.name, stock_disponible: stock }],
+          },
+          { status: 409 }
+        );
       }
     }
 

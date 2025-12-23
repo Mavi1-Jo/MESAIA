@@ -2,97 +2,74 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { supabase } from "@/lib/supabaseClient";
+import { supabaseClient } from "@/lib/supabaseClient";
 import ProductList from "@/components/ProductList";
 import Cart from "@/components/Cart";
 
-export type Producto = {
-  id: number;
-  nombre: string;
-  precio: number;
-  emoji: string | null;
-  descripcion: string | null;
-  stock: number;
-};
-
-export type CartItem = Producto & { qty: number };
-
 export default function MeseroPage() {
-  const [productos, setProductos] = useState<Producto[]>([]);
+  const [productos, setProductos] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
-  const [table, setTable] = useState("");
-  const [cart, setCart] = useState<CartItem[]>([]);
+  const [table, setTable] = useState<string>("");
+  const [cart, setCart] = useState<any[]>([]);
 
   useEffect(() => {
-    void loadProductos();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    loadProductos();
   }, []);
 
   async function loadProductos() {
-    setLoading(true);
-
-    const q = supabase
+    const { data, error } = await supabaseClient
       .from("productos")
       .select("id, nombre, precio, emoji, descripcion, stock")
+      .eq("activo", true)
       .order("nombre", { ascending: true });
 
-    const { data, error } = await q;
-
     if (error) console.error(error);
-    else setProductos((data ?? []) as Producto[]);
-
+    else setProductos(data || []);
     setLoading(false);
   }
 
-  function addToCart(product: Producto) {
-    setCart((prev) => {
-      const idx = prev.findIndex((p) => p.id === product.id);
+  function addToCart(product: any) {
+    setCart(prev => {
+      const idx = prev.findIndex((p: any) => p.id === product.id);
       if (idx >= 0) {
         const copy = [...prev];
-        copy[idx] = { ...copy[idx], qty: copy[idx].qty + 1 };
+        copy[idx].qty += 1;
         return copy;
-      }
-      return [...prev, { ...product, qty: 1 }];
+      } else return [...prev, { ...product, qty: 1 }];
     });
   }
 
-  function removeFromCart(productId: Producto["id"]) {
-    setCart((prev) => prev.filter((p) => p.id !== productId));
+  function removeFromCart(productId: string) {
+    setCart(prev => prev.filter(p => p.id !== productId));
   }
 
-  function updateQty(productId: Producto["id"], qty: number) {
-    setCart((prev) => prev.map((p) => (p.id === productId ? { ...p, qty } : p)));
+  function updateQty(productId: string, qty: number) {
+    setCart(prev => prev.map(p => p.id === productId ? { ...p, qty } : p));
   }
 
   async function sendOrder() {
-    if (!table.trim()) return alert("Selecciona número de mesa");
+    if (!table) return alert("Selecciona número de mesa");
     if (cart.length === 0) return alert("Carrito vacío");
 
     const body = {
-      table_number: table.trim(),
-      items: cart.map((p) => ({
-        id: p.id,
-        name: p.nombre,
-        qty: p.qty,
-        emoji: p.emoji,
-        price: p.precio,
-      })),
+      table_number: table,
+      items: cart.map(p => ({ id: p.id, name: p.nombre, qty: p.qty, emoji: p.emoji, price: p.precio })),
     };
 
     const res = await fetch("/api/orders/create", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(body),
+      body: JSON.stringify(body)
     });
 
-    const json: any = await res.json();
-
+    const json = await res.json();
     if (res.ok) {
       alert("Pedido enviado a cocina ✅");
       setCart([]);
     } else {
       alert("Error enviando pedido: " + (json?.message || res.statusText));
-      void loadProductos();
+      // si hubo problemas de stock, podríamos refrescar productos
+      loadProductos();
     }
   }
 
@@ -113,12 +90,19 @@ export default function MeseroPage() {
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         <div className="lg:col-span-2">
           <h2 className="text-lg font-semibold mb-2">Productos</h2>
-          {loading ? <p>Cargando...</p> : <ProductList products={productos} onAdd={addToCart} />}
+          {loading ? <p>Cargando...</p> : (
+            <ProductList products={productos} onAdd={addToCart} />
+          )}
         </div>
 
         <div>
           <h2 className="text-lg font-semibold mb-2">Carrito</h2>
-          <Cart items={cart} onRemove={removeFromCart} onUpdateQty={updateQty} onSend={sendOrder} />
+          <Cart
+            items={cart}
+            onRemove={removeFromCart}
+            onUpdateQty={updateQty}
+            onSend={sendOrder}
+          />
         </div>
       </div>
     </div>

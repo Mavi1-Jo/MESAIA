@@ -6,13 +6,13 @@ export async function POST(req: Request) {
 
     const supabaseServiceHeaders = {
       apikey: process.env.SUPABASE_SERVICE_ROLE_KEY!,
-      Authorization: Bearer ${process.env.SUPABASE_SERVICE_ROLE_KEY!},
+      Authorization: `Bearer ${process.env.SUPABASE_SERVICE_ROLE_KEY!}`,
       "Content-Type": "application/json",
     };
 
     // Llamar RPC (función SQL)
     const rpcResp = await fetch(
-      ${process.env.NEXT_PUBLIC_SUPABASE_URL}/rest/v1/rpc/process_order,
+      `${process.env.NEXT_PUBLIC_SUPABASE_URL}/rest/v1/rpc/process_order`,
       {
         method: "POST",
         headers: supabaseServiceHeaders,

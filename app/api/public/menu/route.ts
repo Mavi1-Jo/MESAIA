@@ -26,7 +26,7 @@ import appLogger from '@/lib/logger';
  * - Usa solo anon key (no service role)
  */
 export async function GET(req: NextRequest) {
-  return withLogging(req, async (context) => {
+  return withLogging<any>(req, async (context) => {
     try {
     const { searchParams } = new URL(req.url);
     const restaurantId = searchParams.get('restaurant_id');

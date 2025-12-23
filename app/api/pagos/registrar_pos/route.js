@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { supabaseServer } from '@/lib/supabaseServer';
 import { registerPosPayment } from '@/lib/pagos';
 import { sendRealtimeEvent, EVENT_TYPES } from '@/lib/realtime';
+import { validateRestaurantAccess } from '@/lib/validateRestaurantAccess';
 
 /**
  * Endpoint para registrar un pago POS físico
@@ -84,8 +85,10 @@ export async function POST(req) {
       );
     }
 
-    // 4. Validar que el restaurante del pedido coincide con el del usuario (si aplica)
-    if (userRole.restaurant_id && pedido.restaurant_id !== userRole.restaurant_id) {
+    // P1-002: Validar que el restaurante del pedido coincide con el del usuario
+    // Hardear validación: siempre validar acceso al restaurante del pedido
+    const access = await validateRestaurantAccess(pedido.restaurant_id);
+    if (!access) {
       return NextResponse.json(
         { error: 'No tienes permisos para registrar pagos en este restaurante' },
         { status: 403 }

@@ -3,13 +3,13 @@
  * Carga variables de entorno fake y registra mocks globales
  */
 
-// Variables de entorno fake
-process.env.NODE_ENV = 'test';
-process.env.NEXT_PUBLIC_SUPABASE_URL = 'https://test.supabase.co';
-process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY = 'test-anon-key';
-process.env.SUPABASE_SERVICE_ROLE_KEY = 'test-service-role-key';
-process.env.ADMIN_API_KEY = 'test-admin-api-key';
-process.env.OPENAI_API_KEY = 'test-openai-key';
+// Variables de entorno fake (usar fallback, no sobrescribir si ya existen)
+process.env.TEST_MODE = process.env.TEST_MODE ?? '1';
+process.env.NEXT_PUBLIC_SUPABASE_URL = process.env.NEXT_PUBLIC_SUPABASE_URL ?? 'https://test.supabase.co';
+process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ?? 'test-anon-key';
+process.env.SUPABASE_SERVICE_ROLE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY ?? 'test-service-role-key';
+process.env.ADMIN_API_KEY = process.env.ADMIN_API_KEY ?? 'test-admin-api-key';
+process.env.OPENAI_API_KEY = process.env.OPENAI_API_KEY ?? 'test-openai-key';
 
 // Mock global de Next.js
 global.fetch = jest.fn();

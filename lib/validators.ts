@@ -54,7 +54,7 @@ export const menuParamsSchema = z.object({
 // Validación de generación de menú IA
 export const generarMenuIASchema = z.object({
   modo: z.enum(['todos', 'solo_vacios'], {
-    errorMap: () => ({ message: 'modo debe ser "todos" o "solo_vacios"' }),
+    message: 'modo debe ser "todos" o "solo_vacios"',
   }),
 });
 
@@ -75,9 +75,10 @@ export function validateWithZod<T>(schema: z.ZodSchema<T>, data: unknown): T {
     return schema.parse(data);
   } catch (error) {
     if (error instanceof z.ZodError) {
-      const errors = error.errors.map((e) => ({
-        path: e.path.join('.'),
-        message: e.message,
+      const issues = (error as z.ZodError).issues ?? (error as any).errors ?? [];
+      const errors = issues.map((e: any) => ({ 
+        path: (e.path ?? []).join('.'), 
+        message: e.message 
       }));
       throw new Error(`Validación fallida: ${JSON.stringify(errors)}`);
     }

@@ -187,8 +187,8 @@ export async function logAudit(
     };
 
     // Intentar insertar en Supabase
-    const { error } = await client
-      .from('audit_logs')
+    const { error } = await (client
+      .from('audit_logs') as any)
       .insert({
         user_id: auditEvent.user_id,
         restaurant_id: auditEvent.restaurant_id,

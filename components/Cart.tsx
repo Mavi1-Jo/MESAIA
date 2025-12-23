@@ -1,26 +1,17 @@
 // /components/Cart.tsx
 "use client";
 
-import type { CartItem } from "@/app/mesero/page";
-
-type CartProps = {
-  items: CartItem[];
-  onRemove: (productId: number) => void;
-  onUpdateQty: (productId: number, qty: number) => void;
-  onSend: () => void;
-};
-
-export default function Cart({ items, onRemove, onUpdateQty, onSend }: CartProps) {
-  const total = items.reduce((s, it) => s + it.precio * it.qty, 0);
+export default function Cart({ items, onRemove, onUpdateQty, onSend }: any) {
+  const total = items.reduce((s: number, it: any) => s + (it.precio || it.price || 0) * it.qty, 0);
 
   return (
     <div className="bg-white p-4 rounded shadow">
       {items.length === 0 && <p>Carrito vacío</p>}
-      {items.map((it) => (
+      {items.map((it: any) => (
         <div key={it.id} className="flex items-center justify-between py-2 border-b">
           <div>
             <div className="font-semibold">{it.emoji} {it.nombre}</div>
-            <div className="text-sm text-gray-500">${it.precio.toLocaleString()}</div>
+            <div className="text-sm text-gray-500">${(it.precio || it.price).toLocaleString()}</div>
           </div>
           <div className="flex items-center gap-2">
             <input type="number" min={1} value={it.qty} onChange={(e) => onUpdateQty(it.id, Number(e.target.value))} className="w-16 p-1 border rounded"/>

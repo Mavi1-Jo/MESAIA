@@ -42,7 +42,7 @@ const ANOMALY_THRESHOLDS = {
   // SQL Injection: patrones sospechosos
   SQL_INJECTION_PATTERNS: [
     /(\b(SELECT|INSERT|UPDATE|DELETE|DROP|CREATE|ALTER|EXEC|UNION)\b)/i,
-    /('|(\\')|(;)|(--)|(\/\*)|(\*\/)|(\+)|(\%)/i,
+    /('|(\\')|(;)|(--)|(\/\*)|(\*\/)|(\+)|(\%))/i,
     /(\bOR\b.*=.*=)/i,
     /(\bAND\b.*=.*=)/i,
     /(\bUNION\b.*\bSELECT\b)/i,

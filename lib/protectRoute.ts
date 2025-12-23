@@ -10,20 +10,18 @@ export async function protectRoute(request: Request, requiredPermissionCode: str
 
   // Obtener roles del usuario
   const { data: ur, error } = await supabaseAdmin
-    .from("users_roles as ur")
-    .select("role_id, roles(name)")
-    .eq("ur.user_id", userId)
-    .join("roles", "roles.id", "ur.role_id");
+    .from("users_roles")
+    .select("role_id, roles!inner(name)")
+    .eq("user_id", userId);
 
   if (error) throw error;
   const userRoles = (ur || []).map((r: any) => r.name);
 
   // Obtener permisos del userRoles
   const { data: rp } = await supabaseAdmin
-    .from("role_permissions as rp")
-    .select("permission_id, permissions(code)")
-    .in("role_id", userRoles.length ? userRoles : [0])
-    .join("permissions", "permissions.id", "rp.permission_id");
+    .from("role_permissions")
+    .select("permission_id, permissions!inner(code)")
+    .in("role_id", userRoles.length ? userRoles : [0]);
 
   const userPerms = (rp || []).map((p: any) => p.code);
 

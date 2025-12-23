@@ -11,6 +11,7 @@ import {
   TIPOS_EVENTO, 
   NIVELES_RIESGO 
 } from "@/lib/antifraude";
+import { validateRestaurantAccess, unauthorizedResponse } from "@/lib/validateRestaurantAccess";
 
 export async function POST(req) {
   try {
@@ -23,6 +24,12 @@ export async function POST(req) {
         { error: "Datos inválidos. Se requiere mesaId, restaurantId y items." },
         { status: 400 }
       );
+    }
+
+    // P0-003: Validar autenticación y pertenencia al restaurante
+    const access = await validateRestaurantAccess(restaurantId);
+    if (!access) {
+      return unauthorizedResponse("Se requiere autenticación y acceso al restaurante para crear pedidos");
     }
 
     const supabase = supabaseServer;
@@ -43,61 +50,67 @@ export async function POST(req) {
       );
     }
 
-    // 1.5. VALIDAR TOKEN (si se proporciona)
-    if (token) {
-      const ipAddress = 
-        req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
-        req.headers.get("x-real-ip") ||
-        "unknown";
-      
-      const validacionToken = await validarToken(token, ipAddress);
-      
-      if (!validacionToken.ok || !validacionToken.valido) {
-        // Registrar intento de pedido sin token válido
-        await registrarEvento(
-          mesaId,
-          TIPOS_EVENTO.PEDIDO_SIN_AUTORIZACION,
-          NIVELES_RIESGO.ALTO,
-          {
-            token_proporcionado: token,
-            ip: ipAddress,
-            error: validacionToken.error,
-          }
-        );
-        
-        return NextResponse.json(
-          { error: "Token inválido o expirado. Por favor, escanea el QR nuevamente." },
-          { status: 401 }
-        );
-      }
-
-      // Verificar que el token pertenece a esta mesa
-      if (validacionToken.mesa.id !== parseInt(mesaId)) {
-        await registrarEvento(
-          mesaId,
-          TIPOS_EVENTO.PEDIDO_SIN_AUTORIZACION,
-          NIVELES_RIESGO.ALTO,
-          {
-            token_mesa_id: validacionToken.mesa.id,
-            pedido_mesa_id: mesaId,
-            descripcion: "Token de mesa diferente al pedido",
-          }
-        );
-        
-        return NextResponse.json(
-          { error: "El token no corresponde a esta mesa" },
-          { status: 403 }
-        );
-      }
-    } else {
-      // Si no se proporciona token, registrar como riesgo medio
+    // P1-004: Token de mesa obligatorio para /api/pedidos
+    // Este endpoint es para uso interno del restaurante, el token es requerido
+    if (!token) {
       await registrarEvento(
         mesaId,
         TIPOS_EVENTO.PEDIDO_SIN_AUTORIZACION,
-        NIVELES_RIESGO.MEDIO,
+        NIVELES_RIESGO.ALTO,
         {
-          descripcion: "Pedido creado sin token de validación",
+          descripcion: "Pedido creado sin token de validación (token obligatorio)",
         }
+      );
+      
+      return NextResponse.json(
+        { error: "Token de mesa es obligatorio. Por favor, escanea el QR de la mesa." },
+        { status: 400 }
+      );
+    }
+
+    // Validar token
+    const ipAddress = 
+      req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
+      req.headers.get("x-real-ip") ||
+      "unknown";
+    
+    const validacionToken = await validarToken(token, ipAddress);
+    
+    if (!validacionToken.ok || !validacionToken.valido) {
+      // Registrar intento de pedido sin token válido
+      await registrarEvento(
+        mesaId,
+        TIPOS_EVENTO.PEDIDO_SIN_AUTORIZACION,
+        NIVELES_RIESGO.ALTO,
+        {
+          token_proporcionado: token,
+          ip: ipAddress,
+          error: validacionToken.error,
+        }
+      );
+      
+      return NextResponse.json(
+        { error: "Token inválido o expirado. Por favor, escanea el QR nuevamente." },
+        { status: 401 }
+      );
+    }
+
+    // Verificar que el token pertenece a esta mesa
+    if (validacionToken.mesa.id !== parseInt(mesaId)) {
+      await registrarEvento(
+        mesaId,
+        TIPOS_EVENTO.PEDIDO_SIN_AUTORIZACION,
+        NIVELES_RIESGO.ALTO,
+        {
+          token_mesa_id: validacionToken.mesa.id,
+          pedido_mesa_id: mesaId,
+          descripcion: "Token de mesa diferente al pedido",
+        }
+      );
+      
+      return NextResponse.json(
+        { error: "El token no corresponde a esta mesa" },
+        { status: 403 }
       );
     }
 

@@ -136,6 +136,25 @@ export async function POST(req) {
         montoPago = pedido.total_clp || 0;
       }
 
+      // P0-005: Validar que el monto recibido del webhook coincida con el esperado
+      // Flow puede enviar el monto en body.amount o body.amount_clp
+      const montoRecibido = body.amount || body.amount_clp;
+      if (montoRecibido !== undefined && montoRecibido !== null) {
+        const montoEsperado = montoPago + propinaPago;
+        // Permitir diferencia de hasta 1 CLP por redondeo
+        if (Math.abs(montoRecibido - montoEsperado) > 1) {
+          console.error(`P0-005: Monto del webhook no coincide. Esperado: ${montoEsperado}, Recibido: ${montoRecibido}`);
+          return NextResponse.json(
+            { 
+              error: 'Monto del pago no coincide con el esperado',
+              esperado: montoEsperado,
+              recibido: montoRecibido
+            },
+            { status: 400 }
+          );
+        }
+      }
+
       // Aplicar el pago usando la función de lib/pagos.js
       const resultadoPago = aplicarPago(
         pedido,

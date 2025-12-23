@@ -1,5 +1,4 @@
-import { createServerClient } from '@supabase/auth-helpers-nextjs';
-import { cookies } from 'next/headers';
+import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { supabaseServer } from '@/lib/supabaseServer';
 
 export type UserRole = 'customer' | 'waiter' | 'admin' | 'kitchen';
@@ -90,18 +89,7 @@ export async function getContextForUser(
   sessionId?: string
 ): Promise<SystemContext | null> {
   try {
-    const cookieStore = cookies();
-    const supabase = createServerClient(
-      process.env.NEXT_PUBLIC_SUPABASE_URL!,
-      process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
-      {
-        cookies: {
-          get(name: string) {
-            return cookieStore.get(name)?.value;
-          },
-        },
-      }
-    );
+    const supabase = await createSupabaseServerClient();
 
     // Obtener usuario autenticado (si existe)
     const {

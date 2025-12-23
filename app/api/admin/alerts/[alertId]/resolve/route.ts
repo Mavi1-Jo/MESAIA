@@ -10,9 +10,9 @@ import { resolveAlert } from '@/monitoring/alertManager';
  */
 export async function POST(
   req: NextRequest,
-  { params }: { params: { alertId: string } }
+  { params }: { params: Promise<{ alertId: string }> }
 ) {
-  return withLogging(req, async (context) => {
+  return withLogging<any>(req, async (context) => {
     // Validar que el usuario tenga permisos de administrador
     const apiKey = req.headers.get('x-api-key');
     const adminApiKey = process.env.ADMIN_API_KEY;
@@ -25,7 +25,7 @@ export async function POST(
     }
 
     try {
-      const alertId = params.alertId;
+      const { alertId } = await params;
 
       if (!alertId) {
         return NextResponse.json(

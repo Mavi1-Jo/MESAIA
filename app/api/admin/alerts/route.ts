@@ -10,7 +10,7 @@ import { supabaseServer } from '@/lib/supabaseServer';
  * Requiere autenticación de administrador
  */
 export async function GET(req: NextRequest) {
-  return withLogging(req, async (context) => {
+  return withLogging<any>(req, async (context) => {
     // Validar que el usuario tenga permisos de administrador
     // (Esto debería estar en el middleware, pero por ahora lo validamos aquí)
     const apiKey = req.headers.get('x-api-key');

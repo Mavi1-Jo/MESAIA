@@ -104,7 +104,7 @@ export default function KitchenDashboard() {
         throw fetchError;
       }
 
-      setPedidos((data || []) as Pedido[]);
+      setPedidos((data || []) as unknown as Pedido[]);
     } catch (err: any) {
       console.error("Error cargando pedidos:", err);
       setError(err.message || "Error al cargar los pedidos");
